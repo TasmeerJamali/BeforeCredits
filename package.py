@@ -45,7 +45,10 @@ trial = trial.replace('src="practice.webm"', 'src="data:video/webm;base64,' + cl
 shutil.copyfile(root / "Start-here.html", destination / "BeforeCredits-Start.html")
 # Use a source-file allowlist so native signing keys, build caches and binaries are never bundled.
 source_exts = {".md",".html",".css",".js",".cjs",".json",".xml",".py",".ps1",".cs",".csproj",".manifest",".java",".swift",".pbxproj",".entitlements",".xcprivacy",".xcscheme",".png",".webm",".yml",".svg"}
-reviewed_images = {"docs/screenshots/" + image for image in ("youtube-search.jpg","instagram-reel.jpg","reddit-community.jpg","x-search.jpg")}
+reviewed_images = {"docs/screenshots/" + image for image in (
+    "youtube-search.jpg", "youtube-shorts.jpg", "instagram-reel.jpg", "instagram-controls.jpg",
+    "reddit-community.jpg", "x-search.jpg", "whatsapp-practice.jpg", "phone-controls.jpg",
+)}
 def include_source(file):
     relative = file.relative_to(root)
     if not file.is_file() or set(relative.parts) & {".git","node_modules","bin","obj","build","__pycache__"}:
