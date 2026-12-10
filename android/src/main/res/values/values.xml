@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">BeforeCredits</string>
+    <string name="service_name">BeforeCredits app cover</string>
+    <string name="service_description">Draws a cover when an app you picked opens. Uses the package name from window changes. Cannot read the screen, take screenshots or listen to audio. Your choices stay on this phone.</string>
+    <style name="ShieldTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#CBF374</item>
+        <item name="android:windowBackground">#12161B</item>
+        <item name="android:statusBarColor">#12161B</item>
+        <item name="android:navigationBarColor">#12161B</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

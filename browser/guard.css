@@ -1,0 +1,24 @@
+/* Only an explicitly protected/pending host may receive a first-paint curtain. */
+html[data-bc-pending] { opacity: 0 !important; }
+html[data-bc-mode="guard"]:where([data-bc-all-media]) :is(img, picture, video, audio, canvas, iframe, object, embed, model-viewer),
+html[data-bc-mode="guard"]:where([data-bc-all-media]) :is(svg,[role="img"]):not([data-bc-ui]):not(:where(button,[role="button"],nav,[role="navigation"]) *):not([aria-hidden="true"]),
+html[data-bc-mode="guard"] [data-bc-media] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* Explicit image backgrounds can be media. Preserve ordinary gradients, CSS
+ * masks, generated labels and icons used to operate the site. */
+html[data-bc-mode="guard"][data-bc-all-media] :where([style*="url(" i],figure,[role="img"]):not(:where(button,[role="button"],nav,[role="navigation"],[data-bc-ui])):not(:where(button,[role="button"],nav,[role="navigation"],[data-bc-ui]) *) {
+  background-image: none !important;
+}
+html[data-bc-mode="guard"] [data-bc-block], html[data-bc-mode="guard"] [data-bc-block] * {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html[data-bc-mode="guard"] video[data-bc-preview],
+html[data-bc-mode="guard"] [data-bc-block] video[data-bc-preview] {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: none !important;
+}
+/* bouncer.js owns the overlay host styles so they also work in open shadow trees. */

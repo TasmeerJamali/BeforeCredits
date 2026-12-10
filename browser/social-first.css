@@ -1,0 +1,2 @@
+/* Available even on a fresh install before the service worker registers user choices. */
+html:not([data-bc-mode]):not([data-bc-pass]) { opacity: 0 !important; }
