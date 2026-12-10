@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp" android:height="216dp" android:viewportWidth="320" android:viewportHeight="216">
+    <!-- Independent articulated glove; the View rotates it around the cuff. -->
+    <path android:fillColor="#8C7145" android:strokeColor="#202029" android:strokeWidth="3.5" android:strokeLineJoin="round" android:pathData="M216,115 L218,102 Q213,97 213,90 Q213,85 218,84 Q221,83 224,87 L230,92 L227,69 Q226,61 232,59 Q240,58 242,66 L247,81 Q252,79 255,84 Q261,83 264,89 Q271,90 269,99 L264,109 Q260,119 244,124 L235,127 Z"/>
+    <path android:strokeColor="#67553B" android:strokeWidth="1.7" android:strokeLineJoin="round" android:pathData="M216,110 L221,101 Q216,96 215,90 Q215,85 220,86 L231,95 Q229,80 228,68 Q228,61 233,60 Q238,59 240,67 L245,85 Q250,79 254,86 Q260,83 262,90 Q269,88 267,98 L262,109 Q255,119 240,121 L229,122 Z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="225" android:startY="65" android:endX="257" android:endY="122" android:startColor="#FFFBE0" android:centerColor="#F6E3AD" android:endColor="#D2AF76" android:type="linear"/></aapt:attr>
+    </path>
+    <path android:fillColor="#FFFFF2" android:pathData="M230,67 Q229,63 234,63 Q236,63 236,66 L235,77 Q232,74 230,67 Z M216,89 Q218,86 221,89 L227,94 Q221,93 216,89 Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#AD8D61" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M244,85 L245,92 Q248,96 250,93 M253,87 L253,94 Q256,99 258,94 M261,91 L260,96 M232,98 Q237,101 237,106 M230,116 Q241,121 250,116"/>
+    <path android:fillColor="#D0D1AD" android:strokeColor="#2C2C2E" android:strokeWidth="2.5" android:pathData="M217,108 Q222,117 237,120 L233,128 Q218,128 210,116 Z"/>
+    <path android:fillColor="#FFF5CC" android:pathData="M217,111 Q223,119 234,121 L233,124 Q222,121 215,115 Z"/>
+</vector>

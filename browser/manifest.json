@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "BeforeCredits — local spoiler bouncer",
+  "description": "Cover posts and reels that match your spoiler packs. Other reels keep playing normally. All-media protection is optional.",
+  "version": "1.2.1",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage","scripting","offscreen"],
+  "host_permissions": ["http://*/*","https://*/*"],
+  "background": {"service_worker":"worker.js"},
+  "action": {"default_popup":"popup.html","default_title":"BeforeCredits"},
+  "icons": {"16":"icon16.png","48":"icon48.png","128":"icon128.png"},
+  "content_scripts": [{
+    "matches":["*://*.x.com/*","*://*.twitter.com/*","*://*.instagram.com/*","*://*.web.whatsapp.com/*","*://*.youtube.com/*","*://*.reddit.com/*","*://*.tiktok.com/*","*://*.facebook.com/*","*://*.threads.net/*","*://*.threads.com/*"],
+    "css":["social-first.css"],"run_at":"document_start","all_frames":false
+  },{
+    "matches":["http://*/*","https://*/*"],"css":["guard.css"],
+    "js":["policy.js","matcher.js","bouncer.js","guard.js","desktop.js"],
+    "run_at":"document_start","all_frames":false
+  }],
+  "content_security_policy":{"extension_pages":"script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'"}
+}

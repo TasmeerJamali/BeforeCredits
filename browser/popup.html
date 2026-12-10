@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BeforeCredits</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+<header><span class="mark" aria-hidden="true"></span><strong>BeforeCredits</strong><span id="status">Checking</span></header>
+<main>
+  <section class="ticket" aria-label="Daily bounce count"><div class="punch" aria-hidden="true"></div><div class="counter"><strong id="total" aria-live="polite">0</strong><h1>Spoilers bounced today</h1></div><div id="mascot" aria-hidden="true"></div></section>
+  <section class="site" aria-label="Current tab">
+    <label class="switchrow featured"><span><strong>Protect this site</strong><small id="hostname">Checking this tab…</small></span><input type="checkbox" id="site" role="switch" disabled><i></i></label>
+    <div id="details" role="status">Reading site preferences…</div>
+    <div class="actions"><button id="single" hidden>Preview clip silently · 15s</button><button id="toggle" hidden>Reveal this page…</button><button id="cancel" hidden>Keep protection on</button></div>
+  </section>
+  <section class="packs"><h2>Spoiler packs</h2>
+   <label class="pack"><input id="doomsday" type="checkbox"><span>Avengers: Doomsday</span></label>
+   <label class="pack"><input id="general" type="checkbox"><span>General Movie/TV Spoilers</span></label>
+   <div id="titles" aria-label="Custom title packs"></div>
+   <form id="builder"><label class="sr" for="title">Movie, show or match name</label><input id="title" type="text" maxlength="120" placeholder="Movie, show or match name" autocomplete="off" required><button id="add" type="submit">Add title</button></form>
+  </section>
+  <section class="options">
+   <label class="switchrow"><span>Sound FX</span><input type="checkbox" id="soundFx" role="switch"><i></i></label>
+   <label class="switchrow"><span>Cover all media <small>and mute protected tabs</small></span><input type="checkbox" id="coverAllMedia" role="switch"><i></i></label>
+   <label class="switchrow"><span>Protect all sites <small>(strict mode)</small></span><input type="checkbox" id="strict" role="switch"><i></i></label>
+  </section>
+  <details><summary>My extra words</summary><label for="terms">One name or phrase per line</label><textarea id="terms" rows="3" maxlength="12000"></textarea><button id="save">Save on this device</button></details>
+  <p id="saved" role="status"></p>
+  <footer><button id="practice">Try the practice feed ↗</button><span>On-device only</span></footer>
+</main>
+<script src="policy.js"></script><script src="bouncer.js"></script><script src="popup.js"></script>
+</body></html>

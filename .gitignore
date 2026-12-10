@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+node_modules/
+bin/
+obj/
+build/
+dist/
+outputs/
+*.apk
+*.exe
+*.p12
+*.jks
+*.keystore
+.env
+.env.*
+.DS_Store

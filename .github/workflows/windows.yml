@@ -1,0 +1,46 @@
+name: Windows companion checks
+on:
+  pull_request:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+    inputs:
+      virtual_audio:
+        description: 'Evaluate the signed VB-CABLE render fixture on this disposable runner'
+        type: boolean
+        required: false
+        default: false
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build Windows companion
+        shell: pwsh
+        run: ./windows/build.ps1 -Output "$env:RUNNER_TEMP/BeforeCredits-Windows.exe"
+      - name: Test guard state and local settings
+        run: dotnet run --project windows/tests/logic/GuardChecks.csproj
+      - name: Prepare virtual audio endpoint for the requested evaluation
+        if: github.event_name == 'workflow_dispatch' && inputs.virtual_audio
+        shell: pwsh
+        run: ./windows/tests/hosted-audio.ps1
+      - name: Test actual windows on an isolated desktop
+        shell: pwsh
+        run: |
+          Start-Service AudioEndpointBuilder
+          Start-Service Audiosrv
+          Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue | Format-Table Status,FriendlyName
+          ./windows/tests/run-windows-checks.ps1 -Artifacts "$env:RUNNER_TEMP/beforecredits-checks"
+          if ('${{ inputs.virtual_audio }}' -eq 'true') {
+            $report = (Get-ChildItem "$env:RUNNER_TEMP/beforecredits-checks/native-checks-*.txt").FullName
+            foreach ($expected in @("Opt-in muting reaches","Disabling app muting restores","A previously muted fixture stays muted")) {
+              if (!(Select-String -LiteralPath $report -Pattern "^PASS  $expected" -Quiet)) { throw "Missing required native audio check: $expected" }
+            }
+          }

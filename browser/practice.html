@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-bc-pending data-bc-demo><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark"><title>Screening room · BeforeCredits</title>
+<link rel="stylesheet" href="guard.css"><link rel="stylesheet" href="practice.css">
+<script src="matcher.js" defer></script><script src="bouncer.js" defer></script><script src="guard.js" defer></script><script src="fx.js" defer></script><script src="practice.js" defer></script>
+</head><body>
+<header class="mast" data-bc-ui><div class="mast-inner"><div class="brand"><span class="logo" aria-hidden="true">B<span>C</span></span> BeforeCredits</div><span class="room-name">Screening room</span><span class="offline"><i></i> Local demo</span><button id="sound" class="sound" aria-pressed="false">Sound FX off</button></div></header>
+<main class="layout"><aside class="console" data-bc-ui>
+<div class="topic"><span class="ticket-icon" aria-hidden="true">▰</span> Avengers: Doomsday</div>
+<h1>Practice feed<span>.</span></h1><p class="intro">Try the spoiler bouncer on a timeline, a reel and a group chat. Every example is fictional.</p>
+<nav id="views" aria-label="Demo feeds"><button class="view selected" data-view="all" aria-pressed="true"><span class="navicon" aria-hidden="true">≡</span>Timeline</button><button class="view" data-view="reel" aria-pressed="false"><span class="navicon play" aria-hidden="true">▶</span>Reel</button><button class="view" data-view="chat" aria-pressed="false"><span class="navicon" aria-hidden="true">◌</span>Group chat</button></nav>
+<div class="demo-ctrl"><h2>Demo controls</h2><button class="action primary" id="replay"><span aria-hidden="true">↻</span> Replay slam animation</button><button class="action secondary" id="inject"><span aria-hidden="true">＋</span> Send incoming spoiler</button></div>
+<div class="meter"><span class="meter-dot"></span><strong id="bounced">0</strong> <span>spoilers bounced in this demo</span></div>
+<p id="feedback" role="status" aria-live="polite"></p>
+<details class="options"><summary>Page reveal controls</summary><p>Revealing the whole demo shows all examples for 15 seconds.</p><button id="reveal">Reveal page…</button><button id="cancel" hidden>Keep covered</button></details>
+</aside>
+<section class="feed" aria-label="Mock social feed">
+<div class="feed-head" data-bc-ui><div><span id="feed-label">Social feed</span><h2 id="feed-heading">For you</h2></div><span class="guard-pill" id="guard-status"><i></i> Guard on</span></div>
+<section class="stream" data-scene="timeline" aria-label="Timeline posts">
+<article class="post" id="first-spoiler" data-testid="tweet"><div class="avatar peach">J</div><div class="post-main"><div class="who"><b>Jules Park</b> <span>@julespark · 2m</span></div><p>Avengers: Doomsday ending explained. This is a harmless practice post.</p><span class="thread">Movie discussion</span></div></article>
+<article class="post" id="safe-post" data-testid="tweet"><div class="avatar plum">M</div><div class="post-main"><div class="who"><b>Mina Ray</b> <span>@minarolls · 4m</span></div><p>Booked row F. If you see someone carrying enough popcorn for four, that’s me.</p><span class="thread">Cinema club</span></div></article>
+</section>
+<section class="reel-card" data-scene="reel" aria-label="Short video post"><div class="section-strip" data-bc-ui><span class="format-stamp">Reel</span><span>Movie fan edit</span></div><article class="reel"><div class="reel-by"><span class="avatar gold">S</span><div class="who"><b>Sol Takes</b> <span>@soltakes</span></div></div><p>My Avengers: Doomsday fan edit, made on the last train along the coast.</p>
+<div class="video-frame"><video id="practice-video" playsinline muted controls preload="metadata" aria-label="A fictional coast train video" src="practice.webm"></video></div></article></section>
+<section class="chat-card" data-scene="chat" aria-label="Mock group chat"><div class="section-strip" data-bc-ui><span class="format-stamp">Group chat</span><span>4 members</span></div><div class="chat-head"><span class="avatar teal">F</span><div><b>Front Row Friends</b><small>Group conversation</small></div></div>
+<div class="chat" id="conversation"><div class="message-in msg"><b>Mina</b><p>Tickets are in my wallet. Meet by the big poster?</p><time>7:12</time></div><div class="message-out msg"><p>On my way. Save me an aisle seat!</p><time>7:13</time></div><div id="incoming" aria-label="Incoming messages"></div></div></section>
+</section></main></body></html>

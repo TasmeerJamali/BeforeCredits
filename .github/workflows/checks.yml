@@ -1,0 +1,46 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Browser checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check matcher and site policy
+        run: node --test tests/matcher.test.cjs tests/policy.test.cjs
+      - name: Package and unpack the extension for testing
+        run: |
+          python3 package.py "$RUNNER_TEMP/release"
+          python3 -m zipfile -e "$RUNNER_TEMP/release/BeforeCredits-Browser.zip" "$RUNNER_TEMP/extension-under-test"
+          echo "BC_EXTENSION_DIR=$RUNNER_TEMP/extension-under-test" >> "$GITHUB_ENV"
+      - name: Install Playwright and its Chromium build
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
+          export BC_PLAYWRIGHT="$RUNNER_TEMP/browser-tools/node_modules/playwright-core"
+          node "$BC_PLAYWRIGHT/cli.js" install --with-deps --no-shell chromium
+          echo "BC_PLAYWRIGHT=$BC_PLAYWRIGHT" >> "$GITHUB_ENV"
+          echo "BC_CHROMIUM=$(node -p 'require(process.env.BC_PLAYWRIGHT).chromium.executablePath()')" >> "$GITHUB_ENV"
+      - name: Test the packaged extension and popup
+        run: |
+          node tests/browser.cjs
+          node tests/popup.cjs
+      - name: Test post matching and overlay placement
+        run: |
+          node tests/selective.cjs
+          node tests/site-owners.cjs
+          node tests/overlay-layout.cjs
