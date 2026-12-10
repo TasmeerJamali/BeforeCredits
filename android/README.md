@@ -2,9 +2,11 @@
 
 BeforeCredits puts an opaque cinema shutter over the Android apps you select. A brass-and-lime shield bouncer wags a finger behind the “No no, uh-uh!” greeting. The cover applies to the whole app. Revealing it opens every post, image and video for that visit.
 
-<img src="../docs/screenshots/android-cover.png" width="240" alt="Android app cover with Back to safety and Reveal anyway buttons before opening Clock.">
+<img src="../docs/screenshots/android-dashboard.png" width="200" alt="The dashboard with Choose apps and Open Clock.">
+<img src="../docs/screenshots/android-app-picker.png" width="200" alt="Choose apps with Clock checked and Done at the top.">
+<img src="../docs/screenshots/android-cover.png" width="200" alt="Clock behind the cover, with Back to safety and Reveal anyway.">
 
-The screenshot shows the Android 1.1 cover on an Android 16 emulator.
+The first two screenshots show the Android 1.1 dashboard and app picker on an Android 9 emulator. The third shows the cover on Android 16.
 
 ## Install and enable
 
