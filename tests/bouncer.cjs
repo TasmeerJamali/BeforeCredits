@@ -14,7 +14,7 @@ async function compactControls(page) {
     const {host}=card;
     document.body.append(host);
     const root=host.shadowRoot;
-    for (const [w,h] of [[24,24],[80,60],[116,65],[160,32],[200,40],[210,90],[240,108],[285,180],[360,600]]) {
+    for (const [w,h] of [[24,24],[24,65],[80,60],[86,54],[103,60],[116,65],[131,65],[160,32],[200,40],[210,90],[240,108],[285,180],[360,600]]) {
       host.style.setProperty("--bc-w",w+"px");
       host.style.setProperty("--bc-h",h+"px");
       const box=host.getBoundingClientRect();

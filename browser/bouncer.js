@@ -201,19 +201,17 @@
     .stage:not(.video) .actor{width:min(90cqw,98cqh)}
   }
   @container (max-width:130px){
+    .video .actor{display:none}
     .close span{display:none}
     .close::before{content:"×";font-size:16px}
-    .close{min-width:min(32px,100cqw)}
+    .close{width:min(32px,100cqw);padding-inline:0}
   }
-  @container (max-width:110px){
-    .video .actor{display:none}
-  }
-  @container (max-width:85px){
+  @container (max-width:102px){
     .scene{inset:0}
     .go span,.clock{display:none}
     .go::before{margin:0}
-    .go{min-width:min(36px,100cqw)}
-    .watch{padding:0;border:0}
+    .go{width:min(36px,100cqw);padding-inline:0}
+    .watch{right:0;padding:0;border:0}
   }
   @container (max-height:23px) or (max-width:23px){
     .video .go,.video .watch,.copy{display:none}
