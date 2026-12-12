@@ -18,6 +18,7 @@ private struct ShieldHome: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var editing = false
     @State private var confirmReveal = false
+    @State private var confirmForget = false
     @State private var draft = FamilyActivitySelection()
 
     private let ink = Color(red: 0.08, green: 0.10, blue: 0.08)
@@ -28,20 +29,44 @@ private struct ShieldHome: View {
     private var allowed: Bool { model.status == .approved }
     private func countText(_ count: Int) -> String { "\(count) \(count == 1 ? "app" : "apps")" }
 
+    private var listSummary: String {
+        if model.needsFreshSelection { return "Choose apps again to refresh your Screen Time selection." }
+        if selectedCount == 0 {
+            return active ? "No apps saved for the next shield. Your current shield stays on." : "Choose at least one app before turning on the shield."
+        }
+        if active && model.shielded == model.selection.applicationTokens {
+            return "Your saved list matches the current shield."
+        }
+        if active { return "Your next shield will cover a different list of \(countText(selectedCount)). The current shield is unchanged." }
+        return "\(countText(selectedCount)) ready to shield."
+    }
+
+    private var shieldTitle: String {
+        if active && !allowed { return "Check Screen Time" }
+        return active ? "Shield on" : "Shield off"
+    }
+
+    private var shieldSummary: String {
+        if active && !allowed { return "A shield is still listed for \(countText(model.shielded.count)). Check access before relying on it." }
+        if active { return "Screen Time has a shield set for \(countText(model.shielded.count))." }
+        return "The shield covers entire apps, including their feeds and messages."
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(spacing: 8) {
-                        Image(systemName: "film").foregroundStyle(lime)
+                        Image(systemName: "film").foregroundStyle(lime).accessibilityHidden(true)
                         Text("BeforeCredits").font(.headline)
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         Label("App shield", systemImage: active ? "shield.fill" : "shield")
                             .font(.subheadline.weight(.semibold))
-                        Text(active ? "Shield on" : "Shield off")
+                        Text(shieldTitle)
                             .font(.system(.largeTitle, design: .serif).bold())
-                        Text(active ? "Screen Time has a shield set for \(countText(model.shielded.count))." : "Choose the apps you want covered before a feed opens.")
+                            .accessibilityAddTraits(.isHeader)
+                        Text(shieldSummary)
                     }
                     .padding(22)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -50,8 +75,8 @@ private struct ShieldHome: View {
 
                     if !allowed {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Screen Time access").font(.headline)
-                            Text("Allow BeforeCredits to set a shield on the apps you choose.").font(.subheadline)
+                            Text("Screen Time access").font(.headline).accessibilityAddTraits(.isHeader)
+                            Text(model.status == .denied ? "Access is off. Check BeforeCredits in Settings → Screen Time → Apps with Screen Time Access." : "Allow BeforeCredits to set a shield on the apps you choose.").font(.subheadline)
                             Button(model.requesting ? "Requesting access…" : "Allow Screen Time access") {
                                 Task { await model.requestAccess() }
                             }
@@ -63,24 +88,37 @@ private struct ShieldHome: View {
 
                     if allowed {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Your app list").font(.headline)
-                            Text(model.needsFreshSelection ? "Choose fresh apps after checking Screen Time access." : "\(countText(selectedCount)) selected for the next shield.")
-                                .font(.subheadline)
+                            Text("Your app list").font(.headline).accessibilityAddTraits(.isHeader)
+                            Text(listSummary).font(.subheadline)
                             Button(selectedCount == 0 || model.needsFreshSelection ? "Choose apps" : "Edit app list") {
+                                model.beginEditing()
+                                guard allowed else { return }
                                 draft = model.needsFreshSelection ? FamilyActivitySelection() : model.selection
                                 editing = true
                             }
                             .buttonStyle(.bordered)
                             .tint(lime)
+                            .accessibilityHint("Opens the Screen Time picker. Changes apply the next time you turn on the shield.")
+                            if selectedCount > 0 {
+                                Button("Forget saved list…", role: .destructive) { confirmForget = true }
+                                    .confirmationDialog("Remove the saved list from this device?", isPresented: $confirmForget, titleVisibility: .visible) {
+                                        Button("Forget saved list", role: .destructive) { model.forgetList() }
+                                        Button("Cancel", role: .cancel) {}
+                                    } message: {
+                                        Text(active ? "The current shield stays on until you reveal the apps. Choose apps again for your next shield." : "You will need to choose apps again before turning on the shield.")
+                                    }
+                            }
                         }
                     }
                     if active {
                         Button("Reveal apps…") { confirmReveal = true }
                             .buttonStyle(.borderedProminent).tint(lime).foregroundStyle(ink)
+                            .accessibilityHint("Asks for confirmation before removing the current shield.")
                     } else if allowed {
                         Button("Turn shield on") { model.arm() }
                             .buttonStyle(.borderedProminent).tint(lime).foregroundStyle(ink)
                             .disabled(selectedCount == 0 || model.needsFreshSelection)
+                            .accessibilityHint("Applies the shield to your saved app list.")
                     }
                     if let message = model.message {
                         Text(message).font(.callout)
@@ -92,6 +130,7 @@ private struct ShieldHome: View {
                 }
                 .frame(maxWidth: 480, alignment: .leading)
                 .frame(maxWidth: .infinity)
+                .controlSize(.large)
                 .padding(24)
             }
             .background(ink.ignoresSafeArea())
@@ -100,16 +139,25 @@ private struct ShieldHome: View {
                 Button("Reveal apps", role: .destructive) { model.reveal() }
                 Button("Keep shield on", role: .cancel) {}
             } message: {
-                Text("Their feeds and media will be accessible. This shield stays off until you turn it on again.")
+                Text("BeforeCredits will stop shielding \(countText(model.shielded.count)) until you turn it on again. Other Screen Time limits may still apply.")
             }
-            .sheet(isPresented: $editing) { editor }
+            .sheet(isPresented: $editing, onDismiss: { draft = FamilyActivitySelection() }) { editor }
         }
-        .onReceive(AuthorizationCenter.shared.$authorizationStatus.removeDuplicates().receive(on: RunLoop.main)) { status in
-            model.syncAccess(status)
-            if status != .approved { editing = false }
+        .onReceive(AuthorizationCenter.shared.$authorizationStatus.removeDuplicates().receive(on: RunLoop.main)) { _ in
+            model.refresh()
         }
         .onChange(of: scenePhase) { phase in
-            if phase == .active { model.syncAccess(AuthorizationCenter.shared.authorizationStatus) }
+            if phase == .active { model.refresh() }
+        }
+        .onChange(of: allowed) { hasAccess in
+            if !hasAccess {
+                editing = false
+                confirmForget = false
+                draft = FamilyActivitySelection()
+            }
+        }
+        .onChange(of: model.shielded) { _ in
+            confirmReveal = false
         }
     }
 
@@ -123,10 +171,12 @@ private struct ShieldHome: View {
                         .font(.footnote).padding(.horizontal)
                 }
                 FamilyActivityPicker(selection: $draft)
+                Text("\(draft.applicationTokens.count) of \(ShieldModel.maximumApps) apps selected")
+                    .font(.subheadline.weight(.semibold)).padding(.horizontal)
                 if let problem = model.problem(with: draft) {
                     Text(problem).font(.footnote).padding(.horizontal)
                 }
-                if let message = model.message { Text(message).font(.footnote).padding(.horizontal) }
+                if let error = model.saveError { Text(error).font(.footnote).padding(.horizontal) }
             }
             .navigationTitle("Choose apps")
             .navigationBarTitleDisplayMode(.inline)

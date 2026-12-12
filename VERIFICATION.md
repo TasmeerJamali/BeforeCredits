@@ -1,5 +1,17 @@
 # BeforeCredits release verification
 
+## Version 1.3 local checks
+
+On December 13, 2026, the packaged guard handled 100 caption changes in a median of 2.0 ms across five alternating Chromium runs. The same test took 72.9 ms on version 1.2.1. This measures mutation delivery and protection updates for one recycled card in a 500-card fixture with 50 players. It excludes painting, network time and video decoding. Set `BC_BASELINE_DIR` to a previous unpacked browser directory to repeat the comparison. The regression checks use card behavior and unrelated attribute writes, so a slower machine can still run them.
+
+The scroll test keeps all 100 matching posts covered while retaining at most 12 offscreen drawings. Overlay fixtures exercise nested and late-created open shadow players, media source swaps and stale playback promises. An open component that attaches its player after the delayed check may need a subsequent rescan. Closed site components cannot be inspected.
+
+In disposable Chromium profiles, muted previews played on public Instagram Reels and YouTube Shorts. The covers returned 15.07 and 15.13 seconds after the clicks. A second preview on each closed on scroll. On the YouTube Doomsday search, 20 of 20 result rows matched, and the sampled thumbnails and links were hidden. Search had no eligible preview. The ordinary HTML5 video site started with protection off and its settings were restored after an opt-in test. Reddit presented a human check, WhatsApp an unsupported-browser screen, and X returned HTTP 403. The public checks used no signed-in data.
+
+The desktop popup and phone script can test a caption and reset one site's override. Phone tests use an unmodified closed control panel for the privacy check. The separate interaction fixtures expose its controls to the test driver. A desktop Firefox profile imported the actual ZIP through Violentmonkey, enabled protection on a local fixture and retained the choice on navigation. Windows WebKit could not decode the unprotected test clip, so its neutral-media check measured pause and mute calls.
+
+The Android 9 emulator exercised a QA-signed 1.1 to 1.2 upgrade, selection and consent retention, filtering, re-entry, lock and rapid switches. The distribution APK was signed separately and its certificate matched the old release. Windows Server 2025 CI ran 21 logic checks and 27 native checks, including the three virtual audio assertions. Physical phones, iOS compilation, physical speaker output and native first-frame timing remain unverified.
+
 ## Browser 1.2.1 live smoke test
 
 Real Chrome sessions on December 11, 2026 (Asia/Karachi) exposed failures in 1.2.0 that the local practice feed could not reproduce. On YouTube, individual search-result headings and descriptions received separate covers, and a matching Short and watch-page player kept playing. On Reddit search, the document body could become inert when metadata echoed the query.
@@ -58,6 +70,7 @@ From the source root, run:
 node --test tests/matcher.test.cjs tests/policy.test.cjs
 node tests/browser.cjs
 node tests/selective.cjs
+node tests/feed-updates.cjs
 node tests/site-owners.cjs
 node tests/overlay-layout.cjs
 node tests/popup.cjs

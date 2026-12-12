@@ -27,3 +27,32 @@ test("extra words keep Unicode word boundaries and input is treated literally",(
   for(const text of ["Bring popcorn","capacity","escape","a doctor's appointment","ordinary afternoon"]) assert.ok(!match(text),text);
   for(const text of ["Secret-tag","blue moon","CAP!"]) assert.ok(match(text),text);
 });
+test("title and preset hashtags accept specific endings, not arbitrary substrings",()=>{
+  const movie=createMatcher();
+  for (const text of ["#AvengersDoomsdaySpoilers","#DoomsdayLeak","#DrDoom","#DoctorDoomEnding"]) assert.ok(movie(text),text);
+  for (const text of ["#NotAvengersDoomsdaySpoilers","#DoomsdayLeakproof","DrDoomscroll","EndingExplained"]) assert.ok(!movie(text),text);
+  const general=createMatcher([],{doomsday:false,general:true});
+  for (const text of ["#EndingExplained","#PostCreditsScene","#SpoilerAlert","#SpoilersAhead"]) assert.ok(general(text),text);
+  for (const text of ["#SpoilerAlertness","A spoiler-free review","#AvengersDoomsdaySpoilers"]) assert.ok(!general(text),text);
+  const match=createMatcher(["north road"],off,["Star Harbor"]);
+  for (const tag of ["starharborspoiler","starharborleak","starharborendingexplained"]) {
+    assert.ok(titlePack("Star Harbor").includes(tag),tag);
+    assert.ok(match("#"+tag),tag);
+    assert.ok(!match("#"+tag+"free"),tag);
+  }
+  assert.ok(!match("#NorthRoadSpoiler"),"extra words do not generate title packs");
+});
+test("emoji, stylized lettering and compact Urdu and Hindi tags respect script boundaries",()=>{
+  const movie=createMatcher();
+  for (const text of ["❤️Doomsday","Doomsday\ufe0f","ایـونجرز","#ڈاکٹرڈوم","#ایونجرزڈومزڈے","#डॉक्टरडूम","#एवेंजर्सडूम्सडे"]) assert.ok(movie(text),text);
+  const general=createMatcher([],{doomsday:false,general:true});
+  for (const text of ["#اسپائلرالرٹ","#स्पॉइलरअलर्ट"]) assert.ok(general(text),text);
+  const local=createMatcher(["کل","कम"],off,["نیلا آسمان","नीला आकाश","Café Club"]);
+  for (const text of ["#نیلاآسمان","#नीलाआकाश","#Cafe\u200b\u0301ClubSpoilers"]) assert.ok(local(text),text);
+  for (const text of ["کلک","कमी","بنیلاآسمان","#नीलाआकाशी","#CafeClub","Doomsday"]) assert.ok(!local(text),text);
+});
+test("character and plot clues must describe the same sentence",()=>{
+  const match=createMatcher();
+  for (const text of ["Thor comic. My phone died.","A cameo? Loki cosplay.","My battery died! I draw Thor.","Loki poster۔ The phone died.","Loki poster। The phone died."]) assert.ok(!match(text),text);
+  for (const text of ["News! Thor dies in a fan sketch.","The cameo goes to Loki!","A scene where Spider-Man\ndies."]) assert.ok(match(text),text);
+});

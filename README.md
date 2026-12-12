@@ -34,6 +34,8 @@ The desktop build requires Chrome or Edge 116 or later.
 
 ## Choose what to cover
 
+In the 1.3 source build, open **Test a caption** in the desktop popup or phone controls to check a phrase against your saved filters. The practice feed uses its own examples and count. **Use site default** clears the current site's override so it follows your general site settings again. The download links on this page point to the published 1.2.1 release.
+
 - **Titles.** Avengers: Doomsday is enabled on a fresh install. Its pack includes English, Urdu and Hindi terms and handles zero-width characters. Add another movie, show or match to your titles. Turn on **General Movie/TV Spoilers** if you also want phrases such as “ending explained” to count.
 - **Sites.** Matching starts on X/Twitter, Instagram, WhatsApp Web, YouTube, Reddit, TikTok, Facebook and Threads. **Protect this site** changes the current host. **Protect all sites** extends matching to other permitted sites. Your saved choice for a specific host takes priority.
 - **Media.** **Cover all media** is a separate switch and starts off. Turn it on to cover ordinary images and clips too. The desktop extension also mutes protected tabs in this mode. On mobile, use the device volume controls for silence across audio sources.

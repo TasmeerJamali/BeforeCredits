@@ -6,6 +6,9 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import subprocess
+import sys
+import tempfile
 from zipfile import ZipFile
 from xml.etree import ElementTree
 
@@ -22,7 +25,11 @@ class Links(HTMLParser):
         if url and "://" not in url and not url.startswith("#"):
             assert (out/url).is_file(),url
 
-Links().feed((out/"BeforeCredits-Start.html").read_text("utf-8"))
+guide=(out/"BeforeCredits-Start.html").read_text("utf-8")
+Links().feed(guide)
+assert "script src=" not in guide and "connect-src 'none'" in guide
+assert (source/"browser/bouncer.js").read_text("utf-8") in guide
+assert base64.b64decode(re.search(r'data:image/png;base64,([^"]+)',guide)[1])==(source/"browser/icon128.png").read_bytes()
 required_files={"BeforeCredits-Android.apk","BeforeCredits-Windows.exe","BeforeCredits-Practice.html","BeforeCredits-Start.html","BeforeCredits-Browser.zip","BeforeCredits-Firefox-Android.zip","BeforeCredits.user.js","BeforeCredits-Source.zip"}
 assert required_files <= {p.name for p in out.iterdir()}, required_files-{p.name for p in out.iterdir()}
 with ZipFile(out/"BeforeCredits-Source.zip") as bundle:
@@ -41,7 +48,12 @@ with ZipFile(out/"BeforeCredits-Browser.zip") as bundle:
 with ZipFile(out/"BeforeCredits-Firefox-Android.zip") as mobile:
     assert mobile.testzip() is None and mobile.namelist()==["BeforeCredits.user.js"]
     assert mobile.read(mobile.namelist()[0])==(out/"BeforeCredits.user.js").read_bytes()
+with tempfile.TemporaryDirectory() as directory:
+    subprocess.run([sys.executable, str(source/"mobile-web/build.py"), "--output", directory],check=True)
+    assert (Path(directory)/"BeforeCredits.user.js").read_bytes()==(out/"BeforeCredits.user.js").read_bytes(), "Stale mobile bundle"
 manifest=json.loads((browser/"manifest.json").read_text("utf-8"))
+assert "Browser "+manifest["version"] in guide
+assert re.search(r"^// @version\s+(\S+)", (out/"BeforeCredits.user.js").read_text("utf-8"), re.MULTILINE)[1]==manifest["version"]
 assert "connect-src 'none'" in manifest["content_security_policy"]["extension_pages"]
 for rule in manifest["content_scripts"]:
     for name in rule.get("js",[])+rule.get("css",[]):assert (browser/name).is_file(),name

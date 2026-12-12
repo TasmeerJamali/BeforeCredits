@@ -8,7 +8,7 @@ BeforeCredits gives selected Windows apps a reveal step. If you protect WhatsApp
 2. **Pick an app.** Choose a running app or type a name such as **WhatsApp.exe**, then click **Protect app**. BeforeCredits minimizes its ordinary windows, including background windows. Repeat for additional apps. Select **Keep in tray** to keep protection running.
 3. **Choose when to reveal.** Open a protected window and choose **Reveal once** or **Keep covered**. If a prompt does not appear, open BeforeCredits, select the app, and click **Open once…**. Window numbers let you choose a window without exposing its title.
 
-Switching away ends a reveal. The tray menu also offers **Cover all now**. Double-click the tray icon to reopen settings. **Remove** stops guarding one app. **Quit shield** or closing settings ends protection, and minimized apps can then be restored normally. Launch BeforeCredits each time you want the shield.
+Switching away ends a reveal. Choose **Cover all** in settings or **Cover all now** in the tray menu to close any reveal prompt and cover every protected window. Double-click the tray icon to reopen settings. In the protected apps list, **Enter** opens the same window chooser as **Open once…**. **Remove** stops guarding one app. **Quit shield** or closing settings ends protection, and minimized apps can then be restored normally. Launch BeforeCredits each time you want the shield.
 
 ## Sound
 
@@ -26,7 +26,7 @@ The program uses local window handles, process names and visible/minimized state
 
 This release is an **unsigned local build**. On the development PC, Windows 11 Smart App Control rejected the release EXE and the native integration-test executable with error 4551. A trusted signed build or a distribution approved by the device administrator is needed on a PC enforcing that policy.
 
-The hosted Windows Server 2025 suite built the companion and passed all 38 checks with zero skips. That includes 16 guard and settings checks and 22 native checks. The latter exercised the production settings and reveal forms against two real fixture windows on a private desktop. They covered foreground and background minimize, single-window reveal, switching away, manual cover, removal and quit.
+The previous hosted Windows Server 2025 run passed all 38 checks with zero skips. That included 16 guard and settings checks and 22 native checks. The latter exercised the production settings and reveal forms against two real fixture windows on a private desktop. They covered foreground and background minimize, single-window reveal, switching away, manual cover, removal and quit. The current suite also checks retry timing, process changes, filtered scans and the settings button for covering all windows.
 
 Three of the native checks used a signed VB-CABLE virtual playback device and a real Windows Core Audio session playing silent PCM. The shield muted the selected session, restored its original unmuted state when disabled, and preserved a previously muted session on quit. Physical speaker output and first-sample timing remain unmeasured.
 

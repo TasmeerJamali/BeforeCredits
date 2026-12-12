@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -11,9 +12,19 @@ namespace BeforeCredits
         internal AppWindow Revealed { get; private set; }
         internal bool IncompleteCover { get; private set; }
         internal Action<AppWindow> OnAttempt;
-        readonly Dictionary<IntPtr, DateTime> requests = new Dictionary<IntPtr, DateTime>();
-        DateTime restoreDeadline;
+        sealed class Request
+        {
+            internal AppWindow Window;
+            internal long SentAt;
+            internal bool Failed;
+        }
+        readonly Dictionary<IntPtr, Request> requests = new Dictionary<IntPtr, Request>();
+        readonly Func<long> milliseconds;
+        long restoreDeadline;
         bool foregroundReached;
+        static readonly Stopwatch clock = Stopwatch.StartNew();
+        internal WindowGuard() : this(() => clock.ElapsedMilliseconds) { }
+        internal WindowGuard(Func<long> milliseconds) { this.milliseconds = milliseconds; }
         internal void Cover() { Revealed = null; foregroundReached = false; }
 
         internal bool Reveal(AppWindow requested)
@@ -23,7 +34,7 @@ namespace BeforeCredits
             if (current == null) return false;
             Revealed = current;
             foregroundReached = false;
-            restoreDeadline = DateTime.UtcNow.AddMilliseconds(650);
+            restoreDeadline = milliseconds() + 650;
             requests.Remove(current.Handle);
             if (!Desktop.ShowWindowAsync(current.Handle, 9)) { Cover(); return false; }
             Desktop.SetForegroundWindow(current.Handle);
@@ -36,11 +47,11 @@ namespace BeforeCredits
                 && String.Equals(a.App, b.App, StringComparison.OrdinalIgnoreCase);
         }
 
-        internal void Check(List<AppWindow> windows, IntPtr foreground, IntPtr attempted)
+        internal void Check(List<AppWindow> windows, IntPtr foreground, IntPtr attempted, bool offer = true)
         {
             IncompleteCover = false;
             if (Apps.Count == 0) { Cover(); requests.Clear(); return; }
-            var now = DateTime.UtcNow;
+            long now = milliseconds();
             if (Revealed != null)
             {
                 var active = windows.FirstOrDefault(w => Same(w, Revealed));
@@ -48,20 +59,28 @@ namespace BeforeCredits
                 else if (active.Handle == foreground && !Desktop.IsIconic(active.Handle)) foregroundReached = true;
                 else if (foregroundReached || now >= restoreDeadline) Cover();
             }
-            var stillExists = new HashSet<IntPtr>(windows.Select(w => w.Handle));
-            foreach (var stale in requests.Keys.Where(w => !stillExists.Contains(w)).ToArray()) requests.Remove(stale);
+            if (requests.Count > 0)
+            {
+                var stale = new HashSet<IntPtr>(requests.Keys);
+                foreach (var window in windows)
+                    if (Apps.Contains(window.App)) stale.Remove(window.Handle);
+                foreach (var handle in stale) requests.Remove(handle);
+            }
             foreach (var window in windows)
             {
                 if (!Apps.Contains(window.App) || Same(window, Revealed)) continue;
                 if (Desktop.IsIconic(window.Handle)) { requests.Remove(window.Handle); continue; }
-                DateTime last;
-                bool pending = requests.TryGetValue(window.Handle, out last);
-                if (pending && (now - last).TotalMilliseconds < 160) continue;
-                if (pending) IncompleteCover = true;
-                requests[window.Handle] = now;
+                Request last;
+                bool pending = requests.TryGetValue(window.Handle, out last) && Same(last.Window, window);
+                if (pending && now - last.SentAt < 160)
+                {
+                    if (last.Failed) IncompleteCover = true;
+                    continue;
+                }
                 bool sent = Desktop.ShowWindowAsync(window.Handle, window.Handle == foreground ? 6 : 7);
-                if (!sent) IncompleteCover = true;
-                if (sent && !pending && (window.Handle == foreground || window.Handle == attempted) && OnAttempt != null) OnAttempt(window);
+                requests[window.Handle] = new Request { Window = window, SentAt = now, Failed = pending || !sent };
+                if (pending || !sent) IncompleteCover = true;
+                if (offer && sent && !pending && (window.Handle == foreground || window.Handle == attempted) && OnAttempt != null) OnAttempt(window);
             }
         }
     }

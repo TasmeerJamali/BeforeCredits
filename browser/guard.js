@@ -32,6 +32,8 @@
     const quieted = new Map();
     const players = new Set(), entries = new Map(), counted = new WeakSet();
     const shadowGuards = new Map();
+    const hydratingHosts = new Set();
+    let hydrationTimer = 0;
     const lifecycle = new AbortController();
     let observedWatchPlayer=null, watchAdShowing=false;
     const watchChanges=youtube ? new MutationObserver(()=>{
@@ -41,6 +43,10 @@
     let preview = null, previewTimer = 0, previewTick = 0, deadline = 0, originallyInline;
     let previewGroup = null, previewSource = "", previewStream = null;
     const visibleEntries = new Set();
+    // A long feed can retain thousands of posts. Keep a small scroll-back cache
+    // of drawings, while the lightweight protection markers stay on every match.
+    const parked = new Set();
+    const retainedDrawings = 12;
     const root = () => document.documentElement;
     function silence(el) {
       if (revealed) return;
@@ -125,7 +131,8 @@
         if (node.nodeType === 3) fragments.push(node.data);
         else collectAttrs(node);
       }
-      return labels.some(matches) || matches(fragments.join(" ")) || matches(fragments.join(""));
+      return labels.some(matches) || matches(fragments.join(" ")) ||
+        (fragments.length>1 && matches(fragments.join("")));
     }
     function clearBlock(el) {
       el.removeAttribute("data-bc-block");
@@ -137,13 +144,41 @@
         if (blocked.has(el)) { clearBlock(el); counted.delete(el); }
         return;
       }
+      const newlyBlocked = !blocked.has(el);
       blocked.add(el);
-      el.setAttribute("data-bc-block", "");
+      if (!el.hasAttribute("data-bc-block")) el.setAttribute("data-bc-block", "");
       if (!el.inert) { el.inert = true; addedInert.add(el); }
+      if (newlyBlocked && !filter.coverAllMedia) {
+        // A nested quote is independent for matching, but it must stay quiet
+        // when the enclosing card covers the whole region.
+        discoverShadow(el);
+        el.querySelectorAll("*").forEach(discoverShadow);
+      }
+    }
+    function discoverShadow(el) {
+      if (el.shadowRoot) {
+        if (!el.closest(ignored)) guardShadow(el.shadowRoot);
+      } else if (el.localName.includes("-")) {
+        // Attaching a shadow root does not emit a light-DOM mutation. Give
+        // custom elements one delayed check without polling the whole page.
+        hydratingHosts.add(el);
+        if (!hydrationTimer) hydrationTimer=setTimeout(checkHydration,400);
+      }
+    }
+    function checkHydration() {
+      hydrationTimer=0;
+      const before=shadowGuards.size;
+      const hosts=[...hydratingHosts];
+      hydratingHosts.clear();
+      for (const el of hosts) {
+        if (!el.isConnected || !el.shadowRoot || composedClosest(el,ignored)) continue;
+        if (filter.coverAllMedia || composedClosest(el,"[data-bc-block]")) guardShadow(el.shadowRoot);
+      }
+      if (shadowGuards.size!==before) { syncCards(); emit(); }
     }
     function inspect(el, pending) {
       if (el.matches(media)) players.add(el);
-      if (filter.coverAllMedia && el.shadowRoot) guardShadow(el.shadowRoot);
+      if (filter.coverAllMedia || ((el.shadowRoot || el.localName.includes("-")) && el.closest("[data-bc-block]"))) discoverShadow(el);
       if (el.matches(units) || attributes.some(name => el.hasAttribute(name))) {
         const unit = unitFor(el);
         if (unit) pending.add(unit);
@@ -170,25 +205,26 @@
       const events=new AbortController();
       for (const type of ["play","playing","volumechange","loadedmetadata"])
         tree.addEventListener(type,intercept,{capture:true,signal:events.signal});
+      tree.addEventListener("emptied",onEmptied,{capture:true,signal:events.signal});
       tree.addEventListener("scroll",scheduleLayout,{capture:true,signal:events.signal});
       function add(el) {
         if (el.closest(ignored)) return;
         if (el.matches(media)) players.add(el);
-        if (el.shadowRoot) guardShadow(el.shadowRoot);
+        discoverShadow(el);
       }
       const changes=new MutationObserver(records=>{
         let changed=false;
         for (const record of records) {
           if (record.target.closest?.(ignored)) continue;
-          if (record.type==="attributes" && record.attributeName!=="src") { scheduleLayout(); continue; }
-          if (record.type==="attributes" && record.target===preview && record.attributeName==="src") stopPreview(true);
+          if (record.type==="attributes" && !["src","poster"].includes(record.attributeName)) { scheduleLayout(); continue; }
+          if (preview && preview.contains(record.target)) stopPreview(true);
           for (const node of [...record.addedNodes,...record.removedNodes]) {
             if (node.nodeType!==1 || node.hasAttribute("data-bc-ui")) continue;
             changed=true;
             if (node.isConnected) { add(node); node.querySelectorAll("*").forEach(add); }
           }
         }
-        if (changed) { syncCards(); emit(); }
+        if (changed) { removeShadowGuards(); syncCards(); emit(); }
       });
       shadowGuards.set(tree,()=>{
         changes.disconnect(); events.abort();
@@ -196,10 +232,18 @@
         else style.remove();
       });
       tree.querySelectorAll("*").forEach(add);
-      changes.observe(tree,{childList:true,subtree:true,attributes:true,attributeFilter:["src","style","class","slot"]});
+      changes.observe(tree,{childList:true,subtree:true,attributes:true,attributeFilter:["src","poster","style","class","slot"]});
+    }
+    function composedClosest(el,selector) {
+      for (let node=el; node; node=node.getRootNode().host) {
+        const owner=node.closest(selector);
+        if (owner) return owner;
+      }
+      return null;
     }
     function removeShadowGuards(all=false) {
-      for (const [tree,remove] of shadowGuards) if (all || !tree.host.isConnected || !filter.coverAllMedia) {
+      for (const [tree,remove] of shadowGuards) if (all || !tree.host.isConnected ||
+          (!filter.coverAllMedia && !composedClosest(tree.host,"[data-bc-block]"))) {
         remove(); shadowGuards.delete(tree);
       }
     }
@@ -235,8 +279,25 @@
     const resize = typeof ResizeObserver === "function" ? new ResizeObserver(scheduleLayout) : null;
     const nearby = typeof IntersectionObserver === "function" ? new IntersectionObserver(changes=>{
       for (const change of changes) {
-        if (change.isIntersecting && change.intersectionRect.width>0 && change.intersectionRect.height>0) visibleEntries.add(change.target);
-        else visibleEntries.delete(change.target);
+        const entry = entries.get(change.target);
+        if (!entry) continue;
+        if (change.isIntersecting && change.intersectionRect.width>0 && change.intersectionRect.height>0) {
+          visibleEntries.add(change.target);
+          parked.delete(entry);
+        } else {
+          visibleEntries.delete(change.target);
+          if (!entry.view) continue;
+          entry.view.host.hidden = true;
+          parked.add(entry);
+          if (parked.size>retainedDrawings) {
+            const oldest = parked.values().next().value;
+            parked.delete(oldest);
+            oldest.view.host.remove();
+            oldest.view = null;
+            oldest.key = "";
+            oldest.placement = null;
+          }
+        }
       }
       scheduleLayout();
     // An absolutely positioned video keeps its own size as its clipping player
@@ -272,7 +333,7 @@
     function canPreview(el,box) {
       if (!el || !box || !el.isConnected || el.closest("[hidden]")) return false;
       for (let n=el; n; n=composedParent(n)) if (n.inert && !addedInert.has(n)) return false;
-      if (!el.closest("[data-bc-block]") && getComputedStyle(el).visibility!=="visible") return false;
+      if (!composedClosest(el,"[data-bc-block]") && getComputedStyle(el).visibility!=="visible") return false;
       return box.right-box.left>=Math.min(24,box.rect.width) && box.bottom-box.top>=Math.min(24,box.rect.height);
     }
     function mountSibling(el) {
@@ -305,7 +366,7 @@
       // Sharing its slot keeps wheel/touch input inside the same native scroller.
       if (host.slot!==anchor.slot) host.slot=anchor.slot;
       if (host.parentNode!==anchor.parentNode) anchor.after(host);
-      host.hidden=false;
+      if (host.hidden) host.hidden=false;
       const {left,top,right,bottom}=box;
       // Measure the local coordinate system, including scroll, translation and
       // scale from transformed feed ancestors. Keep controls in the visible slice.
@@ -330,13 +391,12 @@
     function layout() {
       scheduled=0;
       if (destroyed || revealed) return;
-      for (const entry of entries.values()) {
-        if (nearby && !visibleEntries.has(entry.el) && entry.el!==preview) {
-          if (entry.view) entry.view.host.hidden=true;
-          continue;
-        }
-        const box=geometry(entry.el);
-        if (entry.el===preview && !canPreview(entry.el,box)) stopPreview(true);
+      if (preview && !visibleEntries.has(preview) && !canPreview(preview,geometry(preview))) stopPreview(true);
+      for (const el of visibleEntries) {
+        const entry=entries.get(el);
+        if (!entry) continue;
+        const box=geometry(el);
+        if (el===preview && !canPreview(el,box)) stopPreview(true);
         position(entry,box);
       }
     }
@@ -345,6 +405,7 @@
       if (el===preview) stopPreview(true);
       nearby?.unobserve(el); resize?.unobserve(el);
       visibleEntries.delete(el);
+      parked.delete(entry);
       entry.view?.host.remove(); entries.delete(el);
     }
     function track(el,video) {
@@ -448,36 +509,71 @@
       return (dialog || document.querySelector('main,[role="main"]'))?.querySelector("video") || null;
     }
     function shouldLock(el, primary) {
-      if (filter.coverAllMedia || el===primary || el.closest("[data-bc-block]")) return true;
+      if (filter.coverAllMedia || el===primary || composedClosest(el,"[data-bc-block]")) return true;
       const group=cardFor(el);
       // An independently matched quote or recommendation inside a neutral post
       // does not describe the neutral parent's player.
       return Boolean(group && [...group.querySelectorAll("[data-bc-block]")].some(label=>cardFor(label)===group));
     }
-    function syncCards() {
+    function syncBlock(el,hasShadowVideo=false) {
       // Text under a matched post is hidden, but its own video can still have its
       // dedicated safe control. A single overlay over the whole post would cover it.
-      for (const el of blocked) {
-        if (!el.isConnected || unitFor(el)!==el) { clearBlock(el); continue; }
-        if (el.localName!=="video" && !el.querySelector("video") && !el.parentElement?.closest("[data-bc-block]")) track(el,false);
-        else if (el.localName!=="video") forgetEntry(el);
+      if (el.localName==="video") return;
+      if (blocked.has(el) && !hasShadowVideo && !el.querySelector("video") && !el.parentElement?.closest("[data-bc-block]")) track(el,false);
+      else forgetEntry(el);
+    }
+    function syncPlayer(el,primary) {
+      if (!el.isConnected || el.closest(ignored) ||
+          (el.getRootNode().host && !shadowGuards.has(el.getRootNode()))) players.delete(el);
+      else if (shouldLock(el,primary)) {
+        if (!el.hasAttribute("data-bc-media")) el.setAttribute("data-bc-media","");
+        silence(el);
+        if (el.localName==="video") track(el,true);
+        return;
       }
-      const primary=filter.coverAllMedia ? null : youtube ? linkedYouTubePlayer() : linkedPostPlayer();
-      for (const el of players) {
-        if (!el.isConnected || el.closest(ignored)) { players.delete(el); }
-        else if (shouldLock(el,primary)) {
-          el.setAttribute("data-bc-media","");
-          silence(el);
-          if(el.localName==="video") track(el,true);
-          continue;
-        }
-        if (entries.has(el)) { forgetEntry(el); counted.delete(el); }
-        const original=quieted.get(el);
-        if (original) { quieted.delete(el); releaseMedia(el,original,true); }
-      }
-      for (const [el,entry] of entries) if (!(entry.video ? quieted : blocked).has(el)) forgetEntry(el);
+      if (entries.has(el)) { forgetEntry(el); counted.delete(el); }
+      const original=quieted.get(el);
+      if (original) { quieted.delete(el); releaseMedia(el,original,true); }
+    }
+    function finishSync() {
       if (newlyCaught) { const amount=newlyCaught; newlyCaught=0; options.onBounce?.(amount); }
       scheduleLayout();
+    }
+    function syncCards() {
+      const shadowVideoOwners = new Set();
+      if (shadowGuards.size) for (const el of players) {
+        if (el.isConnected && el.localName==="video" && el.getRootNode().host) {
+          shadowVideoOwners.add(composedClosest(el,"[data-bc-block]"));
+        }
+      }
+      for (const el of blocked) {
+        if (!el.isConnected || unitFor(el)!==el) { clearBlock(el); continue; }
+        syncBlock(el,shadowVideoOwners.has(el));
+      }
+      const primary=filter.coverAllMedia ? null : youtube ? linkedYouTubePlayer() : linkedPostPlayer();
+      for (const el of players) syncPlayer(el,primary);
+      for (const [el,entry] of entries) if (!(entry.video ? quieted : blocked).has(el)) forgetEntry(el);
+      finishSync();
+    }
+    // Text and label edits cannot change the ownership of sibling cards.
+    // Cross-branch metadata and nested cards still need the full reconciliation.
+    function updateCaptions(pending) {
+      if (shadowGuards.size || (youtube && /^\/(watch|shorts)(\/|$)/.test(location.pathname)) ||
+          (instagram && postId(location.pathname))) return false;
+      for (const el of pending) {
+        if (!el.matches(cardUnits) || el.parentElement?.closest(cardUnits) || el.querySelector(cardUnits)) return false;
+      }
+      for (const el of pending) {
+        const wasBlocked = blocked.has(el);
+        classify(el);
+        if (shadowGuards.size) return false;
+        if (wasBlocked === blocked.has(el)) continue;
+        syncBlock(el);
+        for (const player of el.querySelectorAll(media)) syncPlayer(player,null);
+      }
+      finishSync();
+      emit();
+      return true;
     }
     function stopPreview(expired=false) {
       clearTimeout(previewTimer); clearInterval(previewTick);
@@ -495,7 +591,7 @@
       if (!preview) return;
       const remaining=deadline-performance.now();
       if (remaining<=0 || (previewSource && preview.currentSrc && preview.currentSrc!==previewSource) ||
-          preview.srcObject!==previewStream || preview.closest(units)!==previewGroup ||
+          preview.srcObject!==previewStream || composedClosest(preview,units)!==previewGroup ||
           !canPreview(preview,geometry(preview))) { stopPreview(true); return; }
       entries.get(preview)?.view?.countdown(Math.ceil(remaining/1000));
       if (!preview.muted) preview.muted=true;
@@ -515,24 +611,29 @@
       if (destroyed || revealed || !el || !quieted.has(el) || !canPreview(el,geometry(el))) return false;
       if (preview) stopPreview(false);
       silence(el); preview=el; originallyInline=el.playsInline;
-      previewGroup=el.closest(units); previewSource=el.currentSrc; previewStream=el.srcObject;
+      previewGroup=composedClosest(el,units); previewSource=el.currentSrc; previewStream=el.srcObject;
       el.playsInline=true; el.muted=true;
       el.setAttribute("data-bc-preview","");
       deadline=performance.now()+15000;
       const view=entries.get(el)?.view;
       view?.countdown(15); view?.opened();
       previewTimer=setTimeout(()=>stopPreview(true),15000);
+      const session=previewTimer;
       previewTick=setInterval(tickPreview,150);
       emit();
-      try { await el.play(); return preview===el; }
-      catch { if (preview===el) stopPreview(false); return false; }
+      try { await el.play(); return preview===el && session===previewTimer; }
+      catch {
+        // An old play request can reject after a second tap starts a new preview.
+        if (preview===el && session===previewTimer) stopPreview(false);
+        return false;
+      }
     }
     function complete(pending) {
-      removeShadowGuards();
       // Virtual collections can turn a former single-card wrapper into a shelf
       // when a second item arrives. Reassign its existing first child in this scan.
       for (const el of blocked) if (el.isConnected && unitFor(el)!==el) collect(el,pending);
       for (const el of pending) classify(el);
+      removeShadowGuards();
       if (preview && !preview.isConnected) stopPreview(true);
       for (const [el,original] of quieted) {
         if (!el.isConnected) { releaseMedia(el,original); quieted.delete(el); }
@@ -553,12 +654,15 @@
       if (!root() || revealed || destroyed) return;
       youtubeChildren=new WeakMap(); containsCards=new WeakMap();
       const pending=new Set();
-      let change=false;
+      let change=false, captionsOnly=true;
       for (const record of records) {
         const target=record.target.nodeType===1 ? record.target : record.target.parentElement;
-        if (!target) { if (record.target===document) change=true; continue; }
+        if (!target) { if (record.target===document) { change=true; captionsOnly=false; } continue; }
         if (target.closest(ignored)) {
-          if ((instagram || youtube) && target.closest("head") && (target.matches("head,meta,link") || target.closest("title"))) change=true;
+          if ((instagram || youtube) && target.closest("head") && (target.matches("head,meta,link") || target.closest("title"))) {
+            change=true;
+            captionsOnly=false;
+          }
           continue;
         }
         if (record.type==="attributes" && ["style","class","slot"].includes(record.attributeName)) {
@@ -567,12 +671,16 @@
         }
         if (record.type==="childList" && [...record.addedNodes,...record.removedNodes].every(n=>n.nodeType===1 && n.hasAttribute("data-bc-ui"))) continue;
         change=true;
+        if (record.type==="childList" && [...record.addedNodes,...record.removedNodes].some(n=>n.nodeType===1)) captionsOnly=false;
+        if (record.type==="attributes" && !["title","aria-label","alt"].includes(record.attributeName)) captionsOnly=false;
         if (preview && (record.attributeName==="src" || record.attributeName==="poster" || record.type==="childList") && (target===preview || preview.contains(target))) stopPreview(true);
         if (preview && previewGroup && previewGroup.contains(target) &&
             !target.closest("time,button,[role=timer],[role=progressbar],[role=button],.ytp-chrome-controls")) {
           // Virtual feeds can reuse both the video node and its enclosing post.
           // A changed caption, identity or removed/replaced subtree revokes that clip's preview.
-          const newPost = (record.type==="characterData" && /\p{L}/u.test(record.target.data)) || record.attributeName==="data-message-id" ||
+          const newPost = (record.type==="characterData" && /\p{L}/u.test(record.target.data)) ||
+            ["data-message-id","video-id","data-thingid"].includes(record.attributeName) ||
+            ((target===previewGroup || target===preview) && attributes.includes(record.attributeName)) ||
             (record.type==="childList" && [...record.removedNodes].some(n =>
               n===preview || (n.nodeType===1 && n.contains(preview)) || /\p{L}/u.test(n.textContent || "")));
           if (newPost) stopPreview(true);
@@ -592,17 +700,19 @@
       // During document_start the root may not exist yet. Re-run the initial scan
       // when the parser creates it, so pending is released only after classification.
       if (!root().hasAttribute("data-bc-mode")) { refresh(); return; }
+      if (captionsOnly && updateCaptions(pending)) return;
       complete(pending);
     });
     function observe() {
-      observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:[...attributes,"src","poster","data-message-id","content","href","video-id","style","class","slot"]});
+      observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:[...attributes,"src","poster","data-message-id","data-thingid","content","href","video-id","style","class","slot"]});
     }
     function intercept(event) {
       const el=event.target;
       if (!revealed && !destroyed && el?.matches?.(media) && (el.hasAttribute("data-bc-media") || filter.coverAllMedia)) silence(el);
     }
     for (const type of ["play","playing","volumechange","loadedmetadata"]) listen(document,type,intercept,true);
-    listen(document,"emptied",event=>{ if (event.target===preview) stopPreview(true); },true);
+    function onEmptied(event) { if (event.target===preview) stopPreview(true); }
+    listen(document,"emptied",onEmptied,true);
     for (const type of ["pagehide","hashchange","popstate"]) listen(window,type,()=>stopPreview(true));
     listen(window.navigation,"navigate",()=>stopPreview(true));
     listen(window.navigation,"navigatesuccess",refresh);
@@ -616,6 +726,9 @@
     listen(window.visualViewport,"resize",scheduleLayout);
     function reset(restorePlayback=false) {
       observeWatchPlayer(null);
+      clearTimeout(hydrationTimer);
+      hydrationTimer=0;
+      hydratingHosts.clear();
       removeShadowGuards(true);
       observer.disconnect();
       if (scheduled) cancelAnimationFrame(scheduled);

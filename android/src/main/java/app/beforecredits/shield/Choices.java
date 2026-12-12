@@ -9,6 +9,7 @@ import android.provider.Settings;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 final class Choices {
@@ -20,6 +21,11 @@ final class Choices {
 
     static Set<String> selected(Context context) {
         return new HashSet<>(prefs(context).getStringSet("apps", Collections.emptySet()));
+    }
+
+    // A foreground transition only needs membership, not a mutable copy of every choice.
+    static boolean isSelected(Context context, String pkg) {
+        return prefs(context).getStringSet("apps", Collections.emptySet()).contains(pkg);
     }
 
     static void choose(Context context, String pkg, boolean enable) {
@@ -39,8 +45,12 @@ final class Choices {
     }
 
     static final class App {
-        final String pkg, label;
-        App(String pkg, String label) { this.pkg = pkg; this.label = label; }
+        final String pkg, label, searchKey;
+        App(String pkg, String label) {
+            this.pkg = pkg;
+            this.label = label;
+            searchKey = (label + "\n" + pkg).toLowerCase(Locale.ROOT);
+        }
     }
 
     static ArrayList<App> available(Context context) {

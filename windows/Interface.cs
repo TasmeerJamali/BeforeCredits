@@ -57,6 +57,7 @@ namespace BeforeCredits
             Theme.Masthead(this,460,52);
             app=Theme.Text(this,"Window covered",20,68,422,38,19,true,Theme.Ink);
             Theme.Text(this,"Reveal opens one window until you switch away.",22,113,418,27,10,false,Theme.Quiet);
+            chooser.AccessibleName="Window to reveal";
             chooser.DropDownStyle=ComboBoxStyle.DropDownList; chooser.SetBounds(22,146,415,32); Controls.Add(chooser);
             var keep=Theme.Button(this,"Keep covered",22,195,135,39,true,delegate { Hide(); });
             Theme.Button(this,"Reveal once",165,195,131,39,false,delegate {
@@ -72,7 +73,11 @@ namespace BeforeCredits
         internal void Offer(IEnumerable<AppWindow> available, bool activate)
         {
             var next=available.ToList(); if(next.Count==0) return;
-            if (Visible && choices.Count==next.Count && choices.Zip(next,WindowGuard.Same).All(s=>s)) return;
+            if (Visible && choices.Count==next.Count && choices.Zip(next,WindowGuard.Same).All(s=>s))
+            {
+                if (activate) { BringToFront(); Activate(); }
+                return;
+            }
             choices=next; app.Text=choices[0].App + " is covered"; app.AutoEllipsis=true;
             chooser.Items.Clear();
             for(int i=0;i<choices.Count;i++)
@@ -95,7 +100,7 @@ namespace BeforeCredits
         readonly CheckBox mute=new CheckBox();
         readonly Label feedback;
         readonly Label status;
-        readonly Button remove, open;
+        readonly Button remove, open, cover;
         readonly Desktop.EventProc eventCallback;
         readonly List<IntPtr> hooks=new List<IntPtr>();
         bool running, queued;
@@ -119,17 +124,21 @@ namespace BeforeCredits
             picker.KeyDown += delegate(object s,KeyEventArgs e) { if(e.KeyCode==Keys.Enter) { e.SuppressKeyPress=true; AddApp(); } };
             Theme.Button(this,"Protect app",428,190,147,34,true,delegate { AddApp(); });
             selected.SetBounds(22,239,394,100); selected.IntegralHeight=false; selected.AccessibleName="Protected apps";
-            selected.Font=Theme.Font(11,false); Controls.Add(selected);
+            selected.Font=Theme.Font(11,false); selected.HorizontalScrollbar=true; Controls.Add(selected);
+            selected.KeyDown += delegate(object s,KeyEventArgs e) {
+                if(e.KeyCode==Keys.Enter && selected.SelectedIndex>=0) { e.SuppressKeyPress=true; OfferSelected(); }
+            };
             open=Theme.Button(this,"Open once…",428,239,147,36,false,delegate { OfferSelected(); });
             remove=Theme.Button(this,"Remove",428,284,147,36,false,delegate { RemoveApp(); });
             selected.SelectedIndexChanged += delegate { open.Enabled=remove.Enabled=selected.SelectedItem!=null; };
-            feedback=Theme.Text(this,"",22,344,552,27,10,false,Theme.Quiet);
+            feedback=Theme.Text(this,"",22,344,552,27,10,false,Theme.Quiet); feedback.AutoEllipsis=true;
             mute.Text="Mute selected apps, including during reveals"; mute.Font=Theme.Font(10,true);
             mute.AutoSize=false; mute.SetBounds(22,379,552,28); mute.Checked=settings.Mute;
             mute.CheckedChanged += delegate { settings.Mute=mute.Checked; SaveAndApply(); }; Controls.Add(mute);
             Theme.Text(this,"Sound can start before detection. For silence from the first instant, mute the app in Windows Volume mixer before opening media.",22,412,550,45,10,false,Theme.Quiet);
             Theme.Button(this,"Volume mixer",22,465,135,35,false,delegate { OpenMixer(); });
             Theme.Button(this,"Keep in tray",169,465,135,35,false,delegate { Hide(); });
+            cover=Theme.Button(this,"Cover all",316,465,113,35,false,delegate { CoverAll(); });
             Theme.Button(this,"Quit shield",441,465,134,35,false,delegate { Close(); });
             status=Theme.Text(this,"",22,518,552,32,10,true,Theme.Quiet);
             gate=new Gate(delegate(AppWindow w) {
@@ -139,7 +148,7 @@ namespace BeforeCredits
             tray.Text="BeforeCredits"; tray.Icon=Icon;
             var menu=new ContextMenuStrip();
             menu.Items.Add("Open settings",null,delegate { ShowSettingsWindow(); });
-            menu.Items.Add("Cover all now",null,delegate { guard.Cover(); Scan(); });
+            menu.Items.Add("Cover all now",null,delegate { CoverAll(); });
             menu.Items.Add("Quit BeforeCredits",null,delegate { Close(); });
             tray.ContextMenuStrip=menu; tray.DoubleClick+=delegate { ShowSettingsWindow(); };
             eventCallback=EventArrived;
@@ -174,8 +183,9 @@ namespace BeforeCredits
         {
             selected.Items.Clear();
             foreach (var name in settings.Apps.OrderBy(n=>n,StringComparer.OrdinalIgnoreCase)) selected.Items.Add(name+".exe");
-            if(keep!=null) selected.SelectedItem=keep+".exe";
+            if(keep!=null) selected.SelectedIndex=selected.FindStringExact(keep+".exe");
             if(selected.SelectedIndex<0 && selected.Items.Count>0) selected.SelectedIndex=0;
+            cover.Enabled=selected.Items.Count>0;
             open.Enabled=remove.Enabled=selected.SelectedIndex>=0;
         }
         void AddApp()
@@ -189,7 +199,11 @@ namespace BeforeCredits
         void RemoveApp()
         {
             string name=Settings.Normalize(selected.SelectedItem as string); if(name==null) return;
-            settings.Apps.Remove(name); RefreshSelected(null); Feedback(name+".exe removed. Open it normally."); SaveAndApply();
+            gate.Hide(); settings.Apps.Remove(name); RefreshSelected(null); Feedback(name+".exe removed. Open it normally."); SaveAndApply();
+        }
+        void CoverAll()
+        {
+            gate.Hide(); guard.Cover(); attempted=IntPtr.Zero; Scan(false);
         }
         void OfferSelected()
         {
@@ -212,7 +226,11 @@ namespace BeforeCredits
             guard.Apps.Clear(); guard.Apps.UnionWith(settings.Apps);
             playback.Select(settings.Mute ? settings.Apps.ToArray() : new string[0]);
             if(!running) return;
-            if(guard.Apps.Count==0) { timer.Stop(); RemoveHooks(); gate.Hide(); guard.Cover(); }
+            if(guard.Apps.Count==0)
+            {
+                timer.Stop(); RemoveHooks(); gate.Hide(); attempted=IntPtr.Zero;
+                guard.Check(new List<AppWindow>(),IntPtr.Zero,IntPtr.Zero);
+            }
             else if(!timer.Enabled)
             {
                 AddHook(3); AddHook(0x17); AddHook(0x8002); // foreground, minimize-end, object-show
@@ -234,11 +252,11 @@ namespace BeforeCredits
             queued=true;
             BeginInvoke((Action)delegate { queued=false; if(running) Scan(); });
         }
-        void Scan()
+        void Scan(bool offer=true)
         {
             if(!running) return;
             IntPtr attempt=attempted; attempted=IntPtr.Zero;
-            if(guard.Apps.Count>0) guard.Check(Desktop.Windows(),Desktop.GetForegroundWindow(),attempt);
+            if(guard.Apps.Count>0) guard.Check(Desktop.Windows(guard.Apps),Desktop.GetForegroundWindow(),attempt,offer);
             string next=guard.Apps.Count==0 ? "No protected apps yet." :
                 (guard.Apps.Count==1 ? "1 app protected" : guard.Apps.Count+" apps protected")+
                 (guard.IncompleteCover ? "  ·  Windows could not cover a window" :

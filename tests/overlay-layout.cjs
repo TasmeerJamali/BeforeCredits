@@ -82,6 +82,71 @@ async function main() {
         await page.getByRole("button",{name:"Preview this video muted for 15 seconds"}).click();
         await page.waitForFunction(()=>{const v=document.querySelector("#clip");return v.muted && !v.paused && getComputedStyle(v).opacity==="1";},null,{timeout:3000});
       });
+    await fixture("a reused player cannot keep its preview or cancel a newer one",
+      '<article aria-label="Avengers"><video style="display:block;width:320px;height:180px"></video></article>',{},async page=>{
+        await page.evaluate(async ()=>{
+          const film=document.querySelector("video");
+          film.play=()=>new Promise((_,reject)=>{ window.failFirstPlay=reject; });
+          window.first=guard.previewVideo();
+          guard.stopPreview();
+          film.play=()=>Promise.resolve();
+          await guard.previewVideo();
+          failFirstPlay(new Error("old request cancelled"));
+          await window.first;
+        });
+        assert.ok(await page.evaluate(()=>guard.state().preview));
+        await page.locator("article").evaluate(el=>el.setAttribute("aria-label","Doctor Doom"));
+        assert.deepEqual(await page.evaluate(()=>[guard.state().preview,document.querySelector("video").muted]),[false,true]);
+      });
+    await fixture("selective caption controls its own shadow player and releases it on reuse",
+      '<article><span id="caption">Avengers: Doomsday</span><post-player></post-player></article><article>Outdoors<other-player></other-player></article>' +
+      '<script>for(const host of document.querySelectorAll("post-player,other-player")) host.attachShadow({mode:"open"}).innerHTML=' +
+      JSON.stringify('<video style="display:block;width:320px;height:180px" src="'+clip+'"></video>')+'</script>',{},async page=>{
+        const film=page.locator("post-player video");
+        const ordinary=page.locator("other-player video");
+        assert.deepEqual(await film.evaluate(v=>[v.muted,v.paused,getComputedStyle(v).opacity]),[true,true,"0"]);
+        assert.equal(await ordinary.evaluate(v=>v.muted),false);
+        assert.equal(await page.locator('[data-bc-card="post"]').count(),0);
+        await page.getByRole("button",{name:"Preview this video muted for 15 seconds"}).click();
+        await page.waitForFunction(()=>{
+          const v=document.querySelector("post-player").shadowRoot.querySelector("video");
+          return v.muted && !v.paused && getComputedStyle(v).visibility==="visible";
+        });
+        await page.locator("#caption").evaluate(e=>e.textContent="Avengers 5 fan art");
+        await page.waitForFunction(()=>!guard.state().preview);
+        await page.locator("#caption").evaluate(e=>e.textContent="A walk in the park");
+        assert.deepEqual(await film.evaluate(v=>[v.muted,getComputedStyle(v).opacity]),[false,"1"]);
+        assert.equal(await page.locator("[data-bc-card]").count(),0);
+        await page.locator("#caption").evaluate(e=>e.textContent="Doctor Doom");
+        await page.waitForFunction(()=>document.querySelector("post-player").shadowRoot.querySelector("video").muted);
+        await page.evaluate(()=>guard.destroy());
+        assert.deepEqual(await film.evaluate(v=>[v.muted,getComputedStyle(v).opacity]),[false,"1"]);
+      });
+    await fixture("nested and hydrating players inherit protection, source changes end preview",
+      '<article id="outer">Avengers<article>Quoted post<inner-clip></inner-clip></article><late-clip></late-clip></article>' +
+      '<script>document.querySelector("inner-clip").attachShadow({mode:"open"}).innerHTML=' +
+      JSON.stringify('<video width="320" height="170"><source type="video/webm" src="'+clip+'"></video>')+
+      ';const outerCard=document.querySelector("#outer");' +
+      'const hydrated=new MutationObserver(()=>{hydrated.disconnect();' +
+      'document.querySelector("late-clip").attachShadow({mode:"open"}).append(document.createElement("audio"));});' +
+      'hydrated.observe(outerCard,{attributes:true,attributeFilter:["data-bc-block"]});</script>',{},async page=>{
+        const video=page.locator("inner-clip video");
+        assert.ok(await video.evaluate(v=>v.paused && v.muted && v.hasAttribute("data-bc-media")));
+        await page.waitForFunction(()=>document.querySelector("late-clip").shadowRoot.querySelector("audio").muted,null,{timeout:2000});
+        await page.getByRole("button",{name:"Preview this video muted for 15 seconds"}).click();
+        await page.waitForFunction(()=>guard.state().preview);
+        await video.evaluate(v=>{
+          const source=v.querySelector("source");
+          source.src+="#t=10";
+          v.load();
+          v.play().catch(()=>{});
+        });
+        await page.waitForFunction(()=>!guard.state().preview);
+        assert.deepEqual(await video.evaluate(v=>[v.paused,v.muted,getComputedStyle(v).opacity]),[true,true,"0"]);
+        await page.locator("#outer").evaluate(el=>el.firstChild.data="Train schedule");
+        await page.waitForFunction(()=>!document.querySelector("late-clip").shadowRoot.querySelector("audio").muted);
+        assert.equal(await video.evaluate(v=>v.muted),false);
+      });
     await fixture("open shadow media, native controls, late media and cleanup",
       '<article style="height:32px;width:200px">Avengers: Doomsday</article><feed-shell></feed-shell><script>const tree=document.querySelector("feed-shell").attachShadow({mode:"open"});tree.innerHTML='+JSON.stringify('<button>Vote</button><img alt="frame"><video style="width:320px;height:180px" src="'+clip+'"></video>')+'</script>',
       {coverAllMedia:true},async page=>{

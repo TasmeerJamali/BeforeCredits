@@ -42,5 +42,12 @@ jobs:
       - name: Test post matching and overlay placement
         run: |
           node tests/selective.cjs
+          node tests/feed-updates.cjs
           node tests/site-owners.cjs
           node tests/overlay-layout.cjs
+      - name: Test local playback, phone controls and offline practice
+        run: |
+          export BC_PRACTICE_HTML="$RUNNER_TEMP/release/BeforeCredits-Practice.html"
+          node tests/bouncer.cjs
+          node tests/mobile.cjs
+          node tests/practice.cjs

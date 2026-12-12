@@ -128,9 +128,16 @@ async function main() {
     await page.waitForFunction(()=>document.documentElement.dataset.bcMode==="guard",undefined,{timeout:19000});
     assert.equal((await send("bc-status")).muted,true);
     console.log("PASS SPA navigation and timed 15-second re-arm");
+    await worker.evaluate(()=>chrome.storage.local.set({
+      presets:{doomsday:false,general:false},coverAllMedia:false
+    }));
+    await wait(()=>!document.querySelector("#topic").inert);
+    const settings=()=>worker.evaluate(()=>chrome.storage.local.get(null));
+    const beforePractice=await settings();
     const practice = await context.newPage();
     const base = worker.url().replace(/\/[^/]+$/, "");
     await practice.goto(base+"/practice.html");
+    await practice.locator("#sound").click();
     await practice.getByRole("button",{name:"Send incoming spoiler"}).click();
     await practice.waitForFunction(()=>document.querySelector("#incoming .message-in")?.inert);
     const bytes = await practice.locator("video").evaluate(async el => {await el.play().catch(()=>{}); return el.duration;});
@@ -141,7 +148,8 @@ async function main() {
     await practice.getByRole("button",{name:"Show practice content"}).click();
     assert.equal(await practice.locator("html").getAttribute("data-bc-mode"),"revealed");
     await practice.getByRole("button",{name:"Cover again now"}).click();
-    console.log("PASS practice controls and packaged video");
+    assert.deepEqual(await settings(),beforePractice,"demo activity must not affect saved settings or counts");
+    console.log("PASS isolated practice controls, independent matching and packaged video");
     assert.deepEqual(failures,[]);
   } finally {
     if (context) await context.close();
