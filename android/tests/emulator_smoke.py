@@ -105,7 +105,15 @@ class Emulator:
 def run(device, apk, screenshot):
     device.adb("install", "-r", str(apk))
     package = device.shell("dumpsys", "package", PACKAGE)
-    assert "versionCode=2" in package and "android.permission.INTERNET" not in package
+    assert "versionCode=3 " in package and "versionName=1.2" in package
+    assert "android.permission.INTERNET" not in package
+    # API 28's uiautomator dump temporarily disconnects accessibility services.
+    # Use it only during setup, before verifying the connected dashboard.
+    enabled = device.shell("settings", "get", "secure", "enabled_accessibility_services")
+    if enabled not in ("null", "", SERVICE):
+        raise ValueError("Use a fresh QA emulator with no third-party services enabled.")
+    if enabled == SERVICE:
+        device.shell("settings", "delete", "secure", "enabled_accessibility_services")
     device.shell("input", "keyevent", "KEYCODE_WAKEUP")
     device.shell("wm", "dismiss-keyguard")
     device.home()
@@ -114,6 +122,15 @@ def run(device, apk, screenshot):
     row, x, y = device.control("Clock")
     if row.get("checked") != "true":
         device.tap(x, y)
+    device.click("Selected only")
+    device.click("Search app")
+    device.shell("input", "text", "deskclock")
+    device.home()
+    device.open(MAIN)
+    assert device.control("Selected only")[0].get("checked") == "true"
+    device.control("deskclock")
+    assert device.control("Clock")[0].get("checked") == "true"
+    print("PASS saved selection, selected-only filter and package search after returning", flush=True)
     device.click("Done")
     device.shell("media", "volume", "--stream", "3", "--set", "4")
     device.home()
@@ -121,12 +138,24 @@ def run(device, apk, screenshot):
     device.click("Mute media")
     assert "volume is 0 " in device.shell("media", "volume", "--stream", "3", "--get")
     print("PASS manual media mute", flush=True)
-    device.shell("settings", "put", "secure", "enabled_accessibility_services", SERVICE)
-    device.shell("settings", "put", "secure", "accessibility_enabled", "1")
-    device.home()
-    device.open(MAIN)
-    device.click("Open Clock", scroll=True)
+    device.control("Enable your shield")
+    with tempfile.TemporaryDirectory(prefix="beforecredits-status-") as temp:
+        path = Path(temp) / "dashboard.png"
+        before = device.screenshot(path)
+        device.shell("settings", "put", "secure", "enabled_accessibility_services", SERVICE)
+        device.shell("settings", "put", "secure", "accessibility_enabled", "1")
+        for _ in range(30):
+            if "Service[label=BeforeCredits app cover" in device.shell("dumpsys", "accessibility"):
+                time.sleep(.6)
+                break
+            time.sleep(.3)
+        else:
+            raise AssertionError("Accessibility did not connect.")
+        assert ImageChops.difference(before, device.screenshot(path)).getbbox(), "Dashboard status stayed stale."
+    # Tap Open Clock on the connected Pixel 2 dashboard without triggering a disconnect.
+    device.tap(540, 1550)
     device.window(True, "deskclock")
+    print("PASS dashboard enabled its shortcut without reopening or changing focus", flush=True)
     time.sleep(5.2)
     device.window(True, "deskclock")
 

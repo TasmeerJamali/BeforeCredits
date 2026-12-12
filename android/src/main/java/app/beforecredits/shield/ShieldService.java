@@ -21,11 +21,14 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.Toast;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 import static app.beforecredits.shield.Look.*;
 
 public final class ShieldService extends AccessibilityService {
     private static ShieldService instance;
+    // The dashboard and the service share a process and run on its main thread.
+    private static final Set<Runnable> connectionListeners = new HashSet<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager windows;
     private View cover;
@@ -34,6 +37,14 @@ public final class ShieldService extends AccessibilityService {
     private Set<String> homeApps = Collections.emptySet();
 
     static ShieldService connected() { return instance; }
+    static void observeConnection(Runnable listener) { connectionListeners.add(listener); }
+    static void stopObserving(Runnable listener) { connectionListeners.remove(listener); }
+
+    private static void setConnected(ShieldService service) {
+        if (instance == service) return;
+        instance = service;
+        for (Runnable listener : connectionListeners) listener.run();
+    }
 
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -43,14 +54,13 @@ public final class ShieldService extends AccessibilityService {
             } else if (atLock != null && !locked()) {
                 String candidate = atLock;
                 atLock = null;
-                if (Choices.selected(ShieldService.this).contains(candidate)) enter(candidate);
+                if (Choices.isSelected(ShieldService.this, candidate)) enter(candidate);
             }
         }
     };
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
-        instance = this;
         windows = getSystemService(WindowManager.class);
         homeApps = Choices.homes(getPackageManager());
         if (!registered) {
@@ -61,6 +71,7 @@ public final class ShieldService extends AccessibilityService {
             else registerReceiver(screen, filter);
             registered = true;
         }
+        setConnected(this);
     }
 
     private boolean locked() {
@@ -83,7 +94,7 @@ public final class ShieldService extends AccessibilityService {
         if (opening != null && !opening.equals(pkg)) return;
         opening = null;
         handler.removeCallbacks(openTimeout);
-        if (Choices.selected(this).contains(pkg)) { enter(pkg); return; }
+        if (Choices.isSelected(this, pkg)) { enter(pkg); return; }
         // Never leave an opaque layer above a system permission dialog, notification shade or volume panel.
         // Moving home first also ends the guarded visit if the system surface is transient.
         if (cover != null && !homeApps.contains(pkg) && !getPackageName().equals(pkg)
@@ -116,7 +127,7 @@ public final class ShieldService extends AccessibilityService {
     }
 
     void openCovered(Activity owner, String pkg, Intent intent) {
-        if (!Choices.selected(this).contains(pkg)) return;
+        if (!Choices.isSelected(this, pkg)) return;
         endVisit();
         opening = pkg;
         active = pkg;
@@ -206,7 +217,9 @@ public final class ShieldService extends AccessibilityService {
         View previous = cover;
         cover = null;
         covered = null;
-        if (previous != null && previous.isAttachedToWindow()) {
+        // addView() registers the window before the first traversal attaches its view.
+        // An immediate app switch can cancel that traversal while the window is pending.
+        if (previous != null) {
             try { windows.removeViewImmediate(previous); }
             catch (IllegalArgumentException ignored) { /* Window manager already removed it. */ }
         }
@@ -230,7 +243,7 @@ public final class ShieldService extends AccessibilityService {
     }
 
     private void disconnect() {
-        if (instance == this) instance = null;
+        if (instance == this) setConnected(null);
         if (registered) { unregisterReceiver(screen); registered = false; }
         atLock = null;
         endVisit();

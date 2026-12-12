@@ -42,7 +42,12 @@ trial = trial.replace("</html>", "<!--\n" + (root / "LICENSE").read_text(encodin
 clip = base64.b64encode((browser / "practice.webm").read_bytes()).decode("ascii")
 trial = trial.replace('src="practice.webm"', 'src="data:video/webm;base64,' + clip + '"')
 (destination / "BeforeCredits-Practice.html").write_text(trial,encoding="utf-8")
-shutil.copyfile(root / "Start-here.html", destination / "BeforeCredits-Start.html")
+guide = (root / "Start-here.html").read_text(encoding="utf-8")
+icon = base64.b64encode((browser / "icon128.png").read_bytes()).decode("ascii")
+guide = guide.replace('src="browser/icon128.png"', 'src="data:image/png;base64,' + icon + '"')
+art = (browser / "bouncer.js").read_text(encoding="utf-8")
+guide = guide.replace('<script src="browser/bouncer.js"></script>', "<script>\n" + art + "\n</script>")
+(destination / "BeforeCredits-Start.html").write_text(guide, encoding="utf-8")
 # Use a source-file allowlist so native signing keys, build caches and binaries are never bundled.
 source_exts = {".md",".html",".css",".js",".cjs",".json",".xml",".py",".ps1",".cs",".csproj",".manifest",".java",".swift",".pbxproj",".entitlements",".xcprivacy",".xcscheme",".png",".webm",".yml",".svg"}
 reviewed_images = {"docs/screenshots/" + image for image in ("youtube-search.jpg","instagram-reel.jpg","reddit-community.jpg","x-search.jpg")}

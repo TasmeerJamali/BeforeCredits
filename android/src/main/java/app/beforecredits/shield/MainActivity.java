@@ -8,19 +8,15 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.Editable;
-import android.text.TextWatcher;
-import android.view.View;
 import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.util.ArrayList;
-import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import static app.beforecredits.shield.Look.*;
 
 public final class MainActivity extends Activity {
@@ -32,37 +28,79 @@ public final class MainActivity extends Activity {
     private TextView volume;
     private Button audioButton;
     private ArrayList<Choices.App> catalog;
+    private AppPicker appPicker;
+    private String searchQuery = "";
+    private boolean onlySelected;
+    private final Runnable connectionChanged = this::refreshConnection;
+    private final ExecutorService appLoader = Executors.newSingleThreadExecutor();
+    private int loadGeneration;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         picker = state != null && state.getBoolean("picker");
         demo = state != null && state.getBoolean("demo");
+        if (state != null) {
+            searchQuery = state.getString("searchQuery", "");
+            onlySelected = state.getBoolean("onlySelected");
+        }
         audio = getSystemService(AudioManager.class);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        base();
+        add(page, text(this, "BeforeCredits", 38, CREAM, true), 8);
+        add(page, text(this, "Loading installed apps…", 16, MUTED, false), 12);
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("picker", picker);
         out.putBoolean("demo", demo);
+        rememberFilters();
+        out.putString("searchQuery", searchQuery);
+        out.putBoolean("onlySelected", onlySelected);
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        catalog = Choices.available(this);
-        if (demo) showDemo(); else if (picker) showPicker(); else dashboard();
+    @Override protected void onStart() {
+        super.onStart();
+        ShieldService.observeConnection(connectionChanged);
+        refreshConnection();
+        // Querying launchers and loading their labels can involve hundreds of packages.
+        // Leave the main thread free for the shield and ignore results from an old visit.
+        int generation = ++loadGeneration;
+        appLoader.execute(() -> {
+            ArrayList<Choices.App> apps = Choices.available(getApplicationContext());
+            runOnUiThread(() -> {
+                if (generation != loadGeneration || isFinishing()) return;
+                catalog = apps;
+                if (demo) showDemo(); else if (picker) showPicker(); else dashboard();
+            });
+        });
+    }
+
+    @Override protected void onStop() {
+        ShieldService.stopObserving(connectionChanged);
+        loadGeneration++;
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        appLoader.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void refreshConnection() {
+        if (volume != null && lastReady != (ShieldService.connected() != null)) dashboard();
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         if (focus && !picker && volume != null) {
-            if (lastReady != (ShieldService.connected() != null)) dashboard();
-            else updateVolume();
+            refreshConnection();
+            updateVolume();
         }
     }
 
     @Override public void onBackPressed() {
-        if (picker || demo) dashboard(); else super.onBackPressed();
+        if (catalog != null && (picker || demo)) dashboard(); else super.onBackPressed();
     }
 
     private void base() {
@@ -79,6 +117,9 @@ public final class MainActivity extends Activity {
     private void dashboard() {
         picker = false;
         demo = false;
+        appPicker = null;
+        searchQuery = "";
+        onlySelected = false;
         base();
         add(page, label(this, "AVENGERS: DOOMSDAY"), 0);
         add(page, text(this, "BeforeCredits", 38, CREAM, true), 8);
@@ -95,8 +136,11 @@ public final class MainActivity extends Activity {
         for (Choices.App app : catalog) if (selected.contains(app.pkg)) count++;
         String title = ready ? (count == 0 ? "Choose your apps" : "Your shield is on") : "Enable your shield";
         add(card, text(this, title, 24, CREAM, true), 0);
-        String body = ready ? count + (count == 1 ? " app selected." : " apps selected.")
-            : "Allow the Android app cover, then choose which apps to guard.";
+        String selection = count + (count == 1 ? " app selected." : " apps selected.");
+        String body = ready
+            ? (count == 0 ? "Select at least one app to start covering its screen." : selection + " Leaving an app resets its cover.")
+            : (count == 0 ? "Allow the Android app cover, then choose which apps to guard."
+                : selection + " Enable the app cover to protect them.");
         add(card, text(this, body, 15, MUTED, false), 6);
         add(card, button(this, ready ? "Choose apps" : "Set up app cover", true,
             v -> { if (ready) showPicker(); else explainAccess(); }), 16);
@@ -136,48 +180,19 @@ public final class MainActivity extends Activity {
         }));
     }
 
-    private void showPicker() {
-        picker = true;
-        base();
-        add(page, label(this, "APP COVER"), 0);
-        add(page, text(this, "Choose apps", 33, CREAM, true), 7);
-        add(page, text(this, "Pick the apps whose screens you want covered. Your choices save as you go.", 16, MUTED, false), 6);
-        add(page, button(this, "Done", true, v -> dashboard()), 14);
-        EditText search = new EditText(this);
-        search.setSingleLine();
-        search.setHint("Search apps");
-        search.setTextColor(CREAM);
-        search.setHintTextColor(MUTED);
-        search.setTextSize(16);
-        add(page, search, 12);
-        LinearLayout rows = column(this);
-        add(page, rows, 6);
-        renderRows(rows, "");
-        page.setFocusableInTouchMode(true);
-        page.requestFocus();
-        search.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            public void onTextChanged(CharSequence s, int start, int before, int count) { renderRows(rows, s.toString()); }
-            public void afterTextChanged(Editable e) {}
-        });
+    private void rememberFilters() {
+        if (appPicker != null) {
+            searchQuery = appPicker.query();
+            onlySelected = appPicker.onlySelected();
+        }
     }
 
-    private void renderRows(LinearLayout rows, String query) {
-        rows.removeAllViews();
-        String filter = query.trim().toLowerCase(Locale.ROOT);
-        Set<String> selected = Choices.selected(this);
-        for (Choices.App app : catalog) {
-            if (!app.label.toLowerCase(Locale.ROOT).contains(filter) && !app.pkg.toLowerCase(Locale.ROOT).contains(filter)) continue;
-            CheckBox row = new CheckBox(this);
-            row.setText(app.label + "\n" + app.pkg);
-            row.setTextSize(15);
-            row.setTextColor(CREAM);
-            row.setMinHeight(dp(this, 60));
-            row.setChecked(selected.contains(app.pkg));
-            row.setOnCheckedChangeListener((button, checked) -> Choices.choose(this, app.pkg, checked));
-            add(rows, row, 2);
-        }
-        if (rows.getChildCount() == 0) add(rows, text(this, "No matching apps.", 16, MUTED, false), 14);
+    private void showPicker() {
+        rememberFilters();
+        picker = true;
+        volume = null;
+        appPicker = new AppPicker(this, catalog, searchQuery, onlySelected, this::dashboard);
+        setContentView(appPicker);
     }
 
     private void explainAccess() {

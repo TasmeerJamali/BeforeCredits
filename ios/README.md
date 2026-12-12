@@ -20,9 +20,11 @@ xcodebuild -project BeforeCredits.xcodeproj -scheme BeforeCredits \
 
 1. Tap **Allow Screen Time access** and authorize your own device. Tap **Choose apps**. Expand the categories and select individual apps. Apple supports shielding up to 50 at once. Leave BeforeCredits, Settings, and any apps you need for essential communication available. [Apple’s app shield limits](https://developer.apple.com/documentation/managedsettings/shieldsettings/applications-swift.property)
 2. Tap **Save list**, then **Turn shield on**. Open one selected app to check that iOS shows its shield. An unselected app should still open normally.
-3. **Edit app list** stores your next selection. Cancel discards your draft. Editing or saving a list while the shield is on keeps the current apps guarded until you reveal them.
+3. Use **Edit app list** to prepare the next shield. The picker shows the app count. **Save list** requires 1 to 50 individual apps. **Cancel** discards your draft. The home screen indicates when the saved list differs from the apps currently guarded, even if both lists contain the same number of apps.
 4. To release the current group, open BeforeCredits, tap **Reveal apps…**, and confirm **Reveal apps**. It stays off across app launches until you turn it on again. Other Screen Time controls can still restrict an app.
 5. You can also revoke this app’s access in **Settings → Screen Time → Apps with Screen Time Access**. Revocation voids the opaque selections. Reauthorize and choose fresh apps before using the shield again. [Apple’s individual authorization walkthrough](https://developer.apple.com/videos/play/wwdc2022/110336/) · [Selection token lifecycle](https://developer.apple.com/documentation/familycontrols/familyactivityselection)
+
+To delete the selection saved on this device, tap **Forget saved list…** and confirm. An active shield keeps its own copy of the current selection until you reveal the apps. To remove both, forget the saved list and reveal the apps.
 
 ## Privacy and coverage
 
@@ -32,4 +34,14 @@ Screen Time covers access to an entire selected app. Notifications, widgets, sea
 
 ## Verification status
 
-This is source only. The Windows build workspace had no Xcode, iOS SDK or Apple device. Project structure and file formats were checked locally. Compilation, signing, permission prompts, and actual iPhone or iPad enforcement still need validation on a Mac and device. Check both reveal and relaunch, and verify that canceling a picker edit leaves the original apps guarded.
+This is source only. The Windows build workspace had no Xcode, iOS SDK or Apple device. Project structure and file formats were checked locally. Compilation, signing, permission prompts, and actual iPhone or iPad enforcement still need validation on a Mac and device.
+
+### Device checks still to run
+
+| Action | Expected result |
+| --- | --- |
+| Open the picker with an empty list, then choose a whole category. | Save stays disabled and the picker explains what to change. |
+| Guard app A. Edit the list to app B and cancel. Then repeat and save. | Cancel retains A. Saving B shows a different next list. Only A stays guarded until reveal. |
+| Forget the list while A is guarded, then relaunch. | A remains guarded and Reveal is available. After reveal, choose a fresh list to arm again. |
+| Revoke access in Settings while the editor is open, then return. | The draft closes. After reauthorization, the app requires a fresh selection. |
+| Reveal and relaunch. Try the controls with VoiceOver and large text. | The shield stays off. Check that the status, app count and confirmation actions are readable and reachable. |

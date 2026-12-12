@@ -1,15 +1,147 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Install BeforeCredits</title>
-<style>*{box-sizing:border-box}html{color-scheme:dark;background:#121a16;color:#f7f1dd;font:16px/1.55 system-ui,sans-serif}body{max-width:960px;margin:auto;padding:0 clamp(18px,5vw,54px) 50px}header{padding:17px 0;display:flex;align-items:center;gap:10px;border-bottom:1px solid #414f43;font-weight:800}header span{margin-left:auto;color:#c1ceaa;font:12px/1.3 ui-monospace,monospace}i{font:italic 750 15px/1 Georgia;color:#1c2b18;background:#d8ee86;padding:7px 6px;border-radius:7px;box-shadow:0 2px #88a05b}h1{font:820 clamp(40px,7vw,68px)/1 system-ui,sans-serif;letter-spacing:-.065em;margin:34px 0 12px}.intro{font-size:18px;max-width:64ch;color:#d5dece;margin-bottom:18px}.cta{display:inline-block;padding:9px 17px;border-radius:10px;border:1px solid #dcea99;box-shadow:0 3px #6b8450;background:#d7ed8b;font-weight:750;color:#203318;text-decoration:none;margin:0 8px 14px 0}.sections{margin-top:12px}section{display:grid;grid-template-columns:minmax(145px,.7fr) 2fr;gap:16px;border-top:1px solid #424e41;padding:17px 0}h2{font-size:21px;line-height:1.2;letter-spacing:-.04em;margin:0}p{margin:0 0 11px}ol{margin:0;padding-left:21px}li+li{margin-top:3px}a{color:#dae99a;text-underline-offset:3px}code{font-size:.9em;background:#293529;border-radius:3px;padding:1px 4px}small{color:#becab8;display:block;margin-top:8px}footer{border-top:1px solid #404c40;font-size:13px;color:#b6c2ad;padding-top:15px}a:focus-visible{outline:2px solid #efc47e;outline-offset:3px}@media(max-width:650px){section{grid-template-columns:1fr;gap:8px}.intro{font-size:16px}header{padding:12px 0}}</style>
-</head><body><header><i aria-hidden="true">BC</i> BeforeCredits <span>Browser 1.2.1 · MIT</span></header><main>
-<h1>Meet the spoiler bouncer.</h1><p class="intro">Ordinary reels keep playing. When a caption, hashtag or readable label matches a title you’re avoiding, the bouncer covers the post or clip. Try it on a fictional feed before installing anything.</p>
-<a class="cta" href="BeforeCredits-Practice.html">Try the offline practice feed →</a> <a href="BeforeCredits-Demo.mp4">Watch the 30-second demo</a>
-<div class="sections">
-<section><h2>Chrome or Edge</h2><div><ol><li>Extract <a href="BeforeCredits-Browser.zip">the desktop extension</a>, or use the included <b>BeforeCredits-Browser</b> folder.</li><li>Open <code>chrome://extensions</code> or <code>edge://extensions</code>. Turn on <b>Developer mode</b>, choose <b>Load unpacked</b>, and select the folder containing <code>manifest.json</code>.</li><li>Pin BeforeCredits and reload your feed. Open the popup to choose titles or change <b>Protect this site</b>.</li></ol><small>Chrome/Edge 116+. Matching runs by default on supported social and video feeds. A saved site override takes priority over the all-sites setting.</small></div></section>
-<section><h2>Android apps</h2><div><ol><li>Sideload the <a href="BeforeCredits-Android.apk">signed Android 1.1 APK</a> on an Android 8+ phone.</li><li>Open BeforeCredits, enable <b>BeforeCredits app cover</b> in Accessibility settings, then <b>Choose apps</b>.</li><li>For silence, mute media in the dashboard. Launch a selected app from BeforeCredits for the earliest cover. <b>Reveal anyway</b> opens the current visit. <b>Back to safety</b> goes home.</li></ol><small>The Android app has no internet permission. Its accessibility service cannot retrieve window content. The manual mute changes device media volume until you raise it.</small></div></section>
-<section><h2>Firefox on Android</h2><div><ol><li>Install <a href="https://addons.mozilla.org/en-US/android/addon/violentmonkey/">Violentmonkey</a> and save the <a href="BeforeCredits-Firefox-Android.zip">mobile import ZIP</a>.</li><li>Open the manager dashboard, choose <b>Settings → Import from zip</b> and select the ZIP intact.</li><li>Reload a web feed, then tap the shield control for site coverage, titles or a reveal.</li></ol></div></section>
-<section><h2>Safari on iPhone / iPad</h2><div><ol><li>Install <a href="https://apps.apple.com/app/userscripts/id1463298887">Userscripts</a> and choose a folder under <b>On My iPhone/iPad</b>.</li><li>Save <a href="BeforeCredits.user.js" download>BeforeCredits.user.js</a> in that folder. Enable Userscripts in Safari Extensions and allow access on the desired sites.</li><li>Open its Safari panel once, reload the website and use the shield control. Lower device media volume for silence across all audio sources.</li></ol></div></section>
-<section><h2>Windows apps</h2><div><ol><li>Open the <a href="BeforeCredits-Windows.exe" download>Windows companion</a> on a Windows 10/11 PC that permits an unsigned build.</li><li>Add a running app or type its executable name and select <b>Protect app</b>.</li><li>Use <b>Open once</b> to reveal one window. Switching away covers it again. Per-app playback mute is optional.</li></ol><small>Smart App Control blocked the unsigned EXE on the build PC. The Chrome/Edge extension is available there.</small></div></section>
-<section><h2>iPhone native apps</h2><div><ol><li>Download the <a href="BeforeCredits-Source.zip">source</a> and open the iOS project on a Mac with Xcode.</li><li>Configure signing and Family Controls, build to an iOS 16+ device, and authorize Screen Time access.</li><li>Choose native apps and turn on the shield. Return to BeforeCredits to reveal them.</li></ol><small>Developer source only. The native app has not been built or tested on an iPhone. Distribution needs <a href="https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement">Apple approval</a>.</small></div></section>
-<section><h2>What gets screened</h2><div><p>New browser installs enable <b>Avengers: Doomsday</b> and leave <b>General Movie/TV Spoilers</b> off. Updates preserve your saved preset choices. Add your own title or terms to cover matching captions, hashtags, nearby text and media labels.</p><p>An ordinary reel keeps its picture, playback and sound. <b>Protect all sites</b> expands where the browser checks for matches. The separate <b>Cover all media</b> switch shields media on enabled sites even when its labels contain no match.</p><p>The browser does not recognize video frames or speech. A neutrally captioned reel can show an unmarked twist in its final second. On a covered clip, <b>Preview 15s muted</b> shows up to 15 seconds and can expose anything shown in that interval. A full-page reveal can also expose neighboring posts.</p><p>Android and iOS native shields cover whole selected apps. They use platform opt-ins and do not read another app’s feed. Direct launches can flash. Notifications, lock-screen previews, casting and the app switcher can show content outside the cover.</p></div></section>
-<section><h2>Local and open source</h2><div><p><a href="BeforeCredits-Source.zip">Download the MIT-licensed source, build instructions and tests.</a> The shield makes zero network calls. There is no account, telemetry, microphone capture or screen recording. Website text is screened in memory. Your browser, social apps and script manager keep their usual network behavior.</p></div></section>
-</div></main><footer>Demo posts and the coast-train clip are fictional. BeforeCredits has no affiliation with the movie or the social platforms.</footer></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Set up BeforeCredits</title>
+  <style>
+    * { box-sizing: border-box }
+    :root { color-scheme:dark; background:#10201f; color:#f9f8e9; font:16px/1.55 system-ui,sans-serif; --lime:#d6f686; --rule:#3a544f }
+    body { max-width:1080px; margin:auto; padding:0 clamp(18px,5vw,62px) 40px }
+    header, footer, .actions, summary, .links { display:flex; align-items:center; gap:12px }
+    header { font-size:21px; letter-spacing:-.7px; font-weight:800; padding:20px 0; border-bottom:1px solid var(--rule) }
+    header img { width:34px; height:34px }
+    header span { margin-left:auto; font:13px/1.3 ui-monospace,monospace; letter-spacing:0; color:#bed3c8 }
+    .intro { position:relative; display:grid; grid-template-columns:1.8fr 1fr; align-items:center; gap:4%; padding:clamp(26px,5vw,63px) 0 }
+    h1,h2,h3,p { margin:0 }
+    h1 { max-width:14ch; font-size:clamp(43px,6vw,74px); font-weight:800; line-height:1; letter-spacing:-.065em; text-wrap:balance }
+    h1 em { color:var(--lime); font:italic 1.06em/.95 Georgia,serif; letter-spacing:-.06em }
+    .intro p { margin:21px 0; font-size:clamp(16px,1.6vw,19px); color:#ceded5; max-width:48ch }
+    .actions,.links { flex-wrap:wrap; gap:14px 22px }
+    a { color:var(--lime); text-underline-offset:4px; font-weight:600 }
+    :focus-visible { outline:3px solid #ffcca2; outline-offset:4px }
+    .cta { background:var(--lime); color:#122721; text-decoration:none; font-weight:750; padding:12px 18px; border-radius:10px; box-shadow:0 3px #819e45 }
+    .cta:hover { background:#e6ffab }
+    #mascot { position:relative; isolation:isolate; max-width:320px; transform:rotate(4deg) }
+    #mascot::before { content:""; position:absolute; z-index:-1; inset:13% 6% 5%; border-radius:50%; background:repeating-linear-gradient(0deg,#255551 0 3px,#214d48 3px 6px); border:1px solid #386f63; outline:1px solid #315b53; outline-offset:9px }
+    #mascot svg { display:block; width:100%; filter:drop-shadow(0 14px 12px #0004) }
+    h2 { font-size:clamp(25px,3vw,31px); letter-spacing:-.04em; line-height:1.2; margin-bottom:20px }
+    .setup { padding:clamp(18px,3vw,32px); background:#19302d; border:1px solid var(--rule); border-radius:20px }
+    details { border-top:1px solid #46645d }
+    summary { padding:17px 0; list-style:none; cursor:pointer; justify-content:space-between; font-size:18px; font-weight:700; line-height:1.35; letter-spacing:-.02em }
+    summary::-webkit-details-marker { display:none }
+    summary::after { content:"+"; color:var(--lime); font:24px/1 system-ui }
+    details[open] summary::after { content:"−" }
+    summary:hover,details[open] summary { color:var(--lime) }
+    details:last-child:not([open]) summary { padding-bottom:0 }
+    .steps { padding:0 24px 22px 0; max-width:78ch }
+    ol { padding-left:1.4em; margin:0 }
+    li { padding-left:.35em }
+    li::marker { color:#9fe1c5; font-weight:700 }
+    li + li { margin-top:9px }
+    small { display:block; margin-top:14px; color:#bfd4cb; font-size:14px }
+    code { color:#ffdda6; overflow-wrap:anywhere; font:.94em ui-monospace,monospace }
+    .notes { display:grid; gap:25px 44px; grid-template-columns:1fr 1fr; padding:36px 0; color:#c7d9d1 }
+    h3 { font-size:20px; color:#f8f8ea; margin-bottom:9px; letter-spacing:-.025em }
+    p+p { margin-top:12px }
+    footer { padding-top:20px; border-top:1px solid var(--rule); justify-content:space-between; flex-wrap:wrap; font-size:14px; color:#b6ccc4 }
+    @media(max-width:650px) {
+      .intro { display:block }
+      h1 { max-width:75%; font-size:clamp(32px,8.5vw,48px) }
+      #mascot { position:absolute; width:26%; top:24px; right:0 }
+      .notes { grid-template-columns:1fr; padding:28px 0 }
+      .steps { padding-right:0 }
+      header { font-size:18px; gap:7px }
+      header span { font-size:11px }
+      summary { font-size:16px }
+    }
+  </style>
+</head>
+<body>
+  <header><img src="browser/icon128.png" alt="">BeforeCredits <span>Browser 1.3.0</span></header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1>Keep the ending <em>a surprise.</em></h1>
+        <p>Pick a movie or show. BeforeCredits covers matching posts while you scroll. Try it offline with a fictional group chat and a short video.</p>
+        <div class="actions">
+          <a class="cta" href="BeforeCredits-Practice.html">Try the practice feed →</a>
+          <a href="BeforeCredits-Demo.mp4">Watch the 30s demo</a>
+        </div>
+      </div>
+      <div id="mascot" aria-hidden="true"></div>
+    </div>
+    <section class="setup" aria-labelledby="setup">
+      <h2 id="setup">Set up your device</h2>
+      <details name="device" open>
+        <summary>Chrome or Edge on a computer</summary>
+        <div class="steps">
+          <ol>
+            <li>Extract <a href="BeforeCredits-Browser.zip">the desktop extension</a> or use the included <b>BeforeCredits-Browser</b> folder. Keep the folder in place.</li>
+            <li>Open <code>chrome://extensions</code> or <code>edge://extensions</code>. Turn on <b>Developer mode</b>, choose <b>Load unpacked</b> and select the folder containing <code>manifest.json</code>.</li>
+            <li>Pin BeforeCredits, reload the feed and open the toolbar popup. Look for <b>Guard on</b>. Open <b>Test a caption</b> to check your own text against the saved filters.</li>
+          </ol>
+          <small>Chrome or Edge 116 and later. To update, replace the files in the same folder, click Reload in the extensions manager, then refresh the feed.</small>
+        </div>
+      </details>
+      <details name="device">
+        <summary>Firefox on Android</summary>
+        <div class="steps"><ol>
+          <li>Install <a href="https://addons.mozilla.org/en-US/android/addon/violentmonkey/">Violentmonkey</a> in Firefox and save the <a href="BeforeCredits-Firefox-Android.zip">phone import ZIP</a>. Keep it zipped.</li>
+          <li>Open the Violentmonkey dashboard. Choose <b>Settings → Import from zip</b> and select that file.</li>
+          <li>Reload your feed and tap the shield to change your titles or site settings.</li>
+        </ol></div>
+      </details>
+      <details name="device">
+        <summary>Safari on iPhone or iPad</summary>
+        <div class="steps"><ol>
+          <li>Install <a href="https://apps.apple.com/app/userscripts/id1463298887">Userscripts</a> and choose a folder under <b>On My iPhone</b> or <b>On My iPad</b>.</li>
+          <li>Save <a href="BeforeCredits.user.js" download>BeforeCredits.user.js</a> in that folder. Keep the <code>.user.js</code> ending.</li>
+          <li>Enable Userscripts in Safari Extensions and allow access to your chosen sites. Open Userscripts in Safari’s page menu, reload the feed, then tap the shield.</li>
+        </ol><small>On phones, use the device volume controls for silence across all audio sources.</small></div>
+      </details>
+      <details name="device">
+        <summary>Cover whole Android apps</summary>
+        <div class="steps"><ol>
+          <li>Install the <a href="BeforeCredits-Android.apk">signed Android APK</a> on Android 8 or later.</li>
+          <li>Open BeforeCredits, enable <b>BeforeCredits app cover</b> in Accessibility settings, then open <b>Choose apps</b>.</li>
+          <li>Launch a selected app from BeforeCredits for the earliest cover. Choose <b>Reveal anyway</b> to visit or <b>Back to safety</b> to go home.</li>
+        </ol><small>The manual mute button changes device media volume until you raise it. The app has no Internet permission and its service cannot read window contents.</small></div>
+      </details>
+      <details name="device">
+        <summary>Cover whole Windows apps</summary>
+        <div class="steps"><ol>
+          <li>Open the <a href="BeforeCredits-Windows.exe" download>Windows companion</a> on Windows 10 or 11. Smart App Control can block this unsigned build.</li>
+          <li>Select a running app or type its executable name, then choose <b>Protect app</b>. Per-app playback mute is optional.</li>
+          <li>Choose <b>Open once</b> to reveal a window. Switching away covers it again.</li>
+        </ol></div>
+      </details>
+      <details name="device">
+        <summary>Build the iOS app shield</summary>
+        <div class="steps"><ol>
+          <li>Open the iOS project from the <a href="BeforeCredits-Source.zip">source ZIP</a> in Xcode on a Mac.</li>
+          <li>Configure signing and Family Controls. Build to an iOS 16+ device and authorize Screen Time access.</li>
+          <li>Choose apps and turn on the shield. Return to BeforeCredits to reveal them.</li>
+        </ol><small>Developer source only. Distribution needs <a href="https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement">Apple approval</a>.</small></div>
+      </details>
+    </section>
+    <div class="notes">
+      <section>
+        <h3>What triggers a cover?</h3>
+        <p>The browser starts with Avengers: Doomsday on supported social sites. It checks captions, hashtags and labels. Add titles or turn on the general spoiler pack for broader matching.</p>
+        <p>Unlabeled footage can slip through. <b>Cover all media</b> hides even ordinary clips. <b>Preview 15s muted</b> reveals one clip and can show a spoiler during those seconds.</p>
+      </section>
+      <section>
+        <h3>What stays on your device?</h3>
+        <p>BeforeCredits checks text in memory and stores your preferences locally. It sends no posts to a server and uses no LLM. Your sites and script manager keep their usual network behavior.</p>
+        <p>Native shields cover whole apps. A direct launch can flash before the cover appears. Notifications, casting and app-switcher previews can still show content.</p>
+      </section>
+    </div>
+  </main>
+  <footer><a href="BeforeCredits-Source.zip">MIT source and tests</a>Independent fan project</footer>
+  <script src="browser/bouncer.js"></script>
+  <script>document.getElementById("mascot").append(BeforeCreditsBouncer.mascot(document));</script>
+</body>
+</html>

@@ -102,10 +102,14 @@ namespace BeforeCredits
                     var windows=Desktop.Windows().Where(w=>w.Pid==(uint)p.Id).ToList();
                     AppWindow one=windows[0], two=windows[1];
                     var g=new WindowGuard();
+                    Assert(Desktop.Windows(g.Apps).Count==0,"Filtered scan omits unselected windows");
                     g.Check(windows,one.Handle,IntPtr.Zero); Pump(80);
                     Assert(!Desktop.IsIconic(one.Handle) && !Desktop.IsIconic(two.Handle),"Opt-in default leaves both windows visible");
                     int prompts=0; g.OnAttempt=delegate { prompts++; };
-                    g.Apps.Add(app); g.Check(windows,one.Handle,IntPtr.Zero);
+                    g.Apps.Add(app.ToUpperInvariant());
+                    var matches=Desktop.Windows(g.Apps);
+                    Assert(matches.Count==2 && matches.All(w=>w.Pid==(uint)p.Id),"Filtered scan finds both selected windows regardless of casing");
+                    g.Check(matches,one.Handle,IntPtr.Zero);
                     Assert(Until(delegate { return windows.All(w=>Desktop.IsIconic(w.Handle)); },1000),"Foreground and background fixture windows both minimize");
                     Assert(prompts==1,"Only the foreground opening receives a reveal prompt");
                     Assert(g.Reveal(one),"One explicit reveal is accepted");
@@ -136,8 +140,14 @@ namespace BeforeCredits
                         button.PerformClick(); Pump(60);
                         gate.Controls.OfType<Button>().Single(b=>b.Text=="Reveal once").PerformClick();
                         Assert(Until(delegate { return windows.Count(w=>!Desktop.IsIconic(w.Handle))==1; },500),"Live reveal button restores exactly one window");
+                        var cover=ui.Controls.OfType<Button>().Single(b=>b.Text=="Cover all");
+                        cover.PerformClick();
+                        Assert(Until(delegate { return windows.All(w=>Desktop.IsIconic(w.Handle)); },1000) && !gate.Visible,"Cover all ends the visit without another reveal prompt");
+                        button.PerformClick(); Pump(60);
+                        Assert(gate.Visible,"Open once still works after manual cover");
                         ui.Controls.OfType<Button>().Single(b=>b.Text=="Remove").PerformClick();
                         Assert(cfg.Apps.Count==0,"Settings removal disables guarding");
+                        Assert(!gate.Visible && !cover.Enabled,"Removing the last app closes stale prompts and disables Cover all");
                         ui.Controls.OfType<Button>().Single(b=>b.Text=="Quit shield").PerformClick();
                         Assert(ui.IsDisposed,"Quit closes the shield");
                     }

@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading;
 
 namespace BeforeCredits
 {
@@ -37,7 +36,8 @@ namespace BeforeCredits
         {
             var a=New(10,5,"WhatsApp"); var b=New(11,5,"WhatsApp"); var other=New(22,9,"unselected");
             Desktop.State.AddRange(new [] {a,b,other});
-            var guard=new WindowGuard(); var windows=Desktop.State;
+            long elapsed=0;
+            var guard=new WindowGuard(()=>elapsed); var windows=Desktop.State;
             int offered=0; guard.OnAttempt=delegate { offered++; };
             guard.Check(windows,a.Handle,IntPtr.Zero);
             Assert(Desktop.Minimized.Count==0,"Empty opt-in list leaves windows alone");
@@ -49,16 +49,30 @@ namespace BeforeCredits
             guard.Check(windows,a.Handle,IntPtr.Zero); guard.Check(windows,other.Handle,IntPtr.Zero);
             Assert(guard.Revealed==null && Desktop.IsIconic(a.Handle),"Switching away immediately re-arms");
             Assert(guard.Reveal(a),"Subsequent explicit reveal is accepted");
-            Thread.Sleep(710); guard.Check(windows,other.Handle,IntPtr.Zero);
+            elapsed+=649; guard.Check(windows,other.Handle,IntPtr.Zero);
+            Assert(guard.Revealed!=null,"Asynchronous restore gets its full foreground transfer interval");
+            elapsed++; guard.Check(windows,other.Handle,IntPtr.Zero);
             Assert(guard.Revealed==null && Desktop.IsIconic(a.Handle),"Failed foreground transfer times out closed");
-            guard.Reveal(a); guard.Cover(); guard.Check(windows,a.Handle,IntPtr.Zero);
+            int priorOffers=offered;
+            guard.Reveal(a); guard.Cover(); guard.Check(windows,a.Handle,IntPtr.Zero,false);
             Assert(guard.Revealed==null && Desktop.IsIconic(a.Handle),"Manual cover ends visit");
+            Assert(offered==priorOffers,"Manual cover never asks to reveal the window again");
             guard.Reveal(a); guard.Check(windows,a.Handle,IntPtr.Zero);
             windows[0]=New(10,8,"WhatsApp"); guard.Check(windows,a.Handle,IntPtr.Zero);
             Assert(guard.Revealed==null && !guard.Reveal(a),"Recycled handle cannot inherit previous process permission");
             Desktop.Deny=true; Assert(!guard.Reveal(b) && guard.Revealed==null,"Failed OS restore revokes reveal");
             Desktop.Minimized.Remove(b.Handle); guard.Check(windows,b.Handle,IntPtr.Zero);
             Assert(guard.IncompleteCover,"A refused minimize is surfaced to the user");
+            elapsed+=20; guard.Check(windows,b.Handle,IntPtr.Zero);
+            Assert(guard.IncompleteCover,"Extra events during the retry delay cannot clear the warning");
+            Desktop.Deny=false;
+            windows[1]=New(11,7,"WhatsApp"); guard.Check(windows,b.Handle,IntPtr.Zero);
+            Assert(Desktop.IsIconic(b.Handle),"A new process reusing a handle is covered without the old retry delay");
+            Desktop.Minimized.Remove(b.Handle);
+            guard.Apps.Clear(); guard.Apps.Add("Telegram"); guard.Check(windows,b.Handle,IntPtr.Zero);
+            guard.Apps.Add("WhatsApp"); guard.Check(windows,b.Handle,IntPtr.Zero);
+            Assert(Desktop.IsIconic(b.Handle),"Removing then re-adding an app starts a fresh cover attempt");
+            Desktop.Minimized.Remove(b.Handle);
             Desktop.Deny=false; guard.Apps.Clear(); guard.Check(windows,b.Handle,IntPtr.Zero);
             Assert(!Desktop.IsIconic(b.Handle),"Removing protection stops minimizing");
             string dir=Path.Combine(Path.GetTempPath(),"BeforeCreditsSettings-"+Guid.NewGuid());

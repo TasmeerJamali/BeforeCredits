@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "BeforeCredits — local spoiler bouncer",
   "description": "Cover posts and reels that match your spoiler packs. Other reels keep playing normally. All-media protection is optional.",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "minimum_chrome_version": "116",
   "permissions": ["storage","scripting","offscreen"],
   "host_permissions": ["http://*/*","https://*/*"],

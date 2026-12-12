@@ -13,7 +13,8 @@ final class ShieldModel: ObservableObject {
     @Published private(set) var status = AuthorizationCenter.shared.authorizationStatus
     @Published private(set) var requesting = false
     @Published private(set) var needsFreshSelection = false
-    @Published var message: String?
+    @Published private(set) var message: String?
+    @Published private(set) var saveError: String?
 
     private let store = ManagedSettingsStore(named: .init("BeforeCredits"))
     private let center = AuthorizationCenter.shared
@@ -30,7 +31,7 @@ final class ShieldModel: ObservableObject {
         } catch {
             message = "Your saved list could not be opened. You can choose the apps again."
         }
-        syncAccess(center.authorizationStatus)
+        refresh()
         if status != .approved && shielded.isEmpty && !selection.applicationTokens.isEmpty {
             // An off-device authorization change can invalidate an old token set while
             // this process is closed. With no active store to corroborate it, repick.
@@ -49,8 +50,19 @@ final class ShieldModel: ObservableObject {
         return directory.appendingPathComponent("app-selection.json")
     }
 
-    func syncAccess(_ next: AuthorizationStatus) {
-        if status != next { status = next }
+    private func removeSavedList() throws {
+        let url = try selectionFile()
+        if manager.fileExists(atPath: url.path) { try manager.removeItem(at: url) }
+    }
+
+    func refresh() {
+        // A queued publisher event can predate a foreground check or authorization
+        // response. Always reconcile against the center's current value.
+        let next = center.authorizationStatus
+        if status != next {
+            status = next
+            if next == .approved { message = nil }
+        }
         // The initial value at cold launch can be .notDetermined. It is not evidence
         // of revocation and must never clear an existing named store on that basis.
         if next == .denied || (next == .notDetermined && observedApproval) {
@@ -59,26 +71,34 @@ final class ShieldModel: ObservableObject {
                 store.shield.applications = nil
                 selection = FamilyActivitySelection()
                 needsFreshSelection = true
+                saveError = nil
                 do {
-                    let url = try selectionFile()
-                    if manager.fileExists(atPath: url.path) { try manager.removeItem(at: url) }
+                    try removeSavedList()
                     message = "Screen Time access is off. Allow access and choose fresh apps to start again."
                 } catch {
                     message = "Screen Time access is off. The saved selection could not be erased. Check access and choose fresh apps before using it again."
                 }
             }
             observedApproval = false
-            if !shielded.isEmpty { shielded = [] }
+            // Keep the recovery action visible if the system still has entries.
+            readShield()
             return
         }
         if next == .approved {
             observedApproval = true
             processedRevocation = false
         }
-        // iOS persists the named store. Reading it on launch or foreground is sufficient.
-        // Writing a cached on/off flag here could override an explicit reveal.
+        if readShield() { message = nil }
+    }
+
+    @discardableResult
+    private func readShield() -> Bool {
+        // Read the actual named store, even after a write. Never restore a cached
+        // on/off flag over a reveal or clear an active shield after a list edit.
         let currentShield = store.shield.applications ?? []
-        if shielded != currentShield { shielded = currentShield }
+        guard shielded != currentShield else { return false }
+        shielded = currentShield
+        return true
     }
 
     func requestAccess() async {
@@ -87,17 +107,21 @@ final class ShieldModel: ObservableObject {
         defer { requesting = false }
         do {
             try await center.requestAuthorization(for: .individual)
-            syncAccess(center.authorizationStatus)
-            if status == .approved { message = nil }
+            refresh()
         } catch {
-            syncAccess(center.authorizationStatus)
-            message = "Access was not granted. You can try again or check BeforeCredits in Screen Time settings."
+            refresh()
+            if status != .approved && !processedRevocation {
+                message = "Access was not granted. Try again or check BeforeCredits in Screen Time settings."
+            }
         }
     }
 
     func problem(with proposed: FamilyActivitySelection) -> String? {
         if !proposed.categoryTokens.isEmpty || !proposed.webDomainTokens.isEmpty {
             return "Expand a category and pick individual apps. Remove selected categories and websites."
+        }
+        if proposed.applicationTokens.isEmpty {
+            return "Choose at least one app to save this list."
         }
         if proposed.applicationTokens.count > Self.maximumApps {
             return "Choose up to \(Self.maximumApps) individual apps."
@@ -110,37 +134,55 @@ final class ShieldModel: ObservableObject {
         return nil
     }
 
+    func beginEditing() {
+        refresh()
+        saveError = nil
+    }
+
     func save(_ proposed: FamilyActivitySelection) -> Bool {
-        syncAccess(center.authorizationStatus)
+        refresh()
         guard status == .approved else { return false }
-        if let error = problem(with: proposed) { message = error; return false }
+        if let error = problem(with: proposed) { saveError = error; return false }
         do {
             let data = try JSONEncoder().encode(proposed)
             try data.write(to: selectionFile(), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             selection = proposed
             needsFreshSelection = false
-            message = shielded.isEmpty ? nil : "List saved. Your current shield stays on until you reveal the apps."
+            saveError = nil
+            message = nil
             return true
         } catch {
-            message = "Your list could not be saved. Free some device storage and try again."
+            saveError = "Your list could not be saved. Free some device storage and try again."
             return false
         }
     }
 
+    func forgetList() {
+        refresh()
+        guard status == .approved else { return }
+        do {
+            try removeSavedList()
+            selection = FamilyActivitySelection()
+            needsFreshSelection = false
+            message = shielded.isEmpty ? "Saved list removed." : "Saved list removed. Your current shield stays on until you reveal the apps."
+        } catch {
+            message = "The saved list could not be removed. Try again."
+        }
+    }
+
     func arm() {
-        syncAccess(center.authorizationStatus)
+        refresh()
         guard status == .approved, shielded.isEmpty, !needsFreshSelection else { return }
         if let error = problem(with: selection) { message = error; return }
-        guard !selection.applicationTokens.isEmpty else { message = "Choose at least one app first."; return }
         store.shield.applications = selection.applicationTokens
-        shielded = store.shield.applications ?? []
+        readShield()
         message = shielded == selection.applicationTokens ? nil : "The system has not confirmed the shield. Check Screen Time access before opening a feed."
     }
 
     func reveal() {
         // This recovery action is always available while the named store has entries.
         store.shield.applications = nil
-        shielded = store.shield.applications ?? []
-        message = shielded.isEmpty ? "This shield is off. Tap Turn shield on when you are ready." : "The store still reports a shield. Try again or revoke BeforeCredits in Screen Time settings."
+        readShield()
+        message = shielded.isEmpty ? "This shield is off." : "The store still reports a shield. Try again or revoke BeforeCredits in Screen Time settings."
     }
 }

@@ -10,7 +10,7 @@ The screenshot shows the Android 1.1 cover on an Android 16 emulator.
 
 1. Download the signed APK on your phone and open it. Allow that installer to install this APK if Android asks. The minimum supported OS is Android 8.0. [Download BeforeCredits for Android](https://github.com/TasmeerJamali/BeforeCredits/releases/download/v1.2.1/BeforeCredits-Android.apk)
 2. Open **BeforeCredits → Set up app cover → Open settings**. Under downloaded or installed accessibility services, enable **BeforeCredits app cover**. If Android restricts this option for a sideload, follow the device's restricted-settings flow only if you trust the APK. On many phones this is under **Settings → Apps → BeforeCredits → ⋮ → Allow restricted settings**. Managed and manufacturer-customized phones can have different controls. [Android restricted settings](https://support.google.com/android/answer/12623953)
-3. Return to BeforeCredits and tap **Choose apps**. Pick the browsers, social feeds, video players and messaging apps you want covered, then tap **Done**. The launcher, Settings, dialer and the shield itself are excluded from the picker.
+3. Return to BeforeCredits and tap **Choose apps**. Search by app name or package, then check each app you want covered. **Selected only** shows your choices and the count includes all selected apps, even outside your search. Each change saves immediately. Tap **Done** to return. The launcher, Settings, dialer and the shield itself are excluded from the picker.
 
 Use **Open [app name]** in BeforeCredits for the earliest cover. The shortcut draws the shutter before launching the selected app. **Back to safety** goes home with the cover in place. **Reveal anyway** uncovers the entire app for this visit. Leaving the app or locking the phone ends the reveal.
 
@@ -18,7 +18,7 @@ For sound protection, use **Mute media on this output** before opening a protect
 
 You can turn the service off in Android Accessibility settings, deselect apps at any time, or uninstall BeforeCredits. Choices stay in local app preferences. Automated backup is disabled.
 
-After installing an update, reopen BeforeCredits and wait for **Your shield is on** before using a shortcut. Android reconnects the service asynchronously. If you launched a feed during that interval, go home and reopen it from BeforeCredits.
+After installing an update, reopen BeforeCredits and wait for **Your shield is on** before using a shortcut. In Android app version 1.2, the dashboard updates as soon as Android reconnects the service. If you launched a feed during that interval, go home and reopen it from BeforeCredits.
 
 ## Rehearse a recording
 
@@ -60,4 +60,4 @@ Create a disposable Pixel 2 AVD named `BeforeCredits_Bouncer_QA` with the API 28
 python tests/emulator_smoke.py --serial emulator-5576 --apk .\BeforeCredits-Android.apk --screenshot .\bouncer-test.png
 ```
 
-The test checks the installed version and absence of Internet permission, selects the synthetic Clock app, verifies media mute, opens the shortcut, compares moving and reduced-motion frames from the emulator host, and exercises reveal, Home, reentry, lock/unlock, the notification shade and unselected Settings. It operates only on the named disposable emulator. The release app contains no test runner or screen capture code.
+The test checks the installed version and absence of Internet permission, selects Clock, checks that the search and selection filter survive leaving the picker in the background, verifies media mute, and enables the shortcut while the dashboard stays open. It compares moving and reduced-motion frames from the emulator host and exercises reveal, Home, reentry, lock/unlock, the notification shade and unselected Settings. It operates only on the named disposable emulator. The release app contains no test runner or screen capture code.

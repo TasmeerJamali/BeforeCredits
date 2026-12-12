@@ -46,26 +46,32 @@ namespace BeforeCredits
 
         internal static string ProcessName(uint pid)
         {
+            return ProcessName(pid, new StringBuilder(2048));
+        }
+        static string ProcessName(uint pid, StringBuilder path)
+        {
             if (pid == 0 || pid == ownPid) return null;
             IntPtr process = OpenProcess(0x1000, false, pid);
             if (process == IntPtr.Zero) return null;
             try
             {
-                int length = 2048;
-                StringBuilder path = new StringBuilder(length);
+                path.Clear();
+                int length = path.Capacity;
                 return QueryFullProcessImageName(process, 0, path, ref length)
                     ? Path.GetFileNameWithoutExtension(path.ToString()) : null;
             }
             finally { CloseHandle(process); }
         }
 
-        internal static List<AppWindow> Windows()
+        internal static List<AppWindow> Windows(HashSet<string> selected = null)
         {
             var result = new List<AppWindow>();
             var names = new Dictionary<uint, string>();
+            var path = new StringBuilder(2048);
+            var cls = new StringBuilder(256);
             Func<uint, string> nameOf = delegate(uint pid) {
                 string name;
-                if (!names.TryGetValue(pid, out name)) names[pid] = name = ProcessName(pid);
+                if (!names.TryGetValue(pid, out name)) names[pid] = name = ProcessName(pid, path);
                 return name;
             };
             IntPtr shell = GetShellWindow();
@@ -74,15 +80,18 @@ namespace BeforeCredits
                 uint pid;
                 GetWindowThreadProcessId(w, out pid);
                 if (pid == ownPid || pid == 0) return true;
+                // Poll only the chosen apps. A Store app may still be hidden behind a host.
+                string app = nameOf(pid);
+                bool storeHost = String.Equals(app, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase);
+                if (app == null || (!storeHost && selected != null && !selected.Contains(app))) return true;
                 int cloaked;
                 if (DwmGetWindowAttribute(w, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
-                StringBuilder cls = new StringBuilder(256);
+                cls.Clear();
                 GetClassName(w, cls, cls.Capacity);
                 string className = cls.ToString();
                 if (systemClasses.Contains(className) || (GetStyle(w, -20) & 0x08000000) != 0) return true;
-                string app = nameOf(pid);
                 // Older Store apps put their real process inside an ApplicationFrameHost window.
-                if (String.Equals(app, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
+                if (storeHost)
                 {
                     uint host = pid;
                     EnumChildWindows(w, delegate(IntPtr child, IntPtr ignored) {
@@ -96,9 +105,9 @@ namespace BeforeCredits
                         app = nameOf(pid);
                         return false;
                     }, IntPtr.Zero);
-                    if (pid == host) return true;
+                    if (pid == host || (selected != null && !selected.Contains(app))) return true;
                 }
-                if (app != null) result.Add(new AppWindow { Handle = w, App = app, Pid = pid });
+                result.Add(new AppWindow { Handle = w, App = app, Pid = pid });
                 return true;
             }, IntPtr.Zero);
             return result;

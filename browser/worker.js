@@ -94,8 +94,11 @@ function changePref(message) {
     let patch;
     if (key==="site") {
       const host=policy.normalizeHost(message.host);
-      if (!host || typeof value!=="boolean") throw new Error("Invalid site choice");
-      patch={sites:{...before.sites,[host]:value}};
+      if (!host || (value!==null && typeof value!=="boolean")) throw new Error("Invalid site choice");
+      const sites={...before.sites};
+      if (value===null) delete sites[host];
+      else sites[host]=value;
+      patch={sites};
     } else if (["strict","coverAllMedia","soundFx"].includes(key) && typeof value==="boolean") patch={[key]:value};
     else if (key==="preset" && ["doomsday","general"].includes(message.name) && typeof value==="boolean") patch={presets:{...policy.defaults.presets,...before.presets,[message.name]:value}};
     else if (key==="terms" && Array.isArray(value)) patch={terms:[...new Set(value.filter(v=>typeof v==="string").map(v=>v.trim().slice(0,120)).filter(Boolean))].slice(0,100)};
@@ -118,7 +121,6 @@ function changePref(message) {
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   if (sender.id!==chrome.runtime.id || !message) return;
   const popup=sender.url===chrome.runtime.getURL("popup.html");
-  const practice=sender.url===chrome.runtime.getURL("practice.html");
   const page=sender.frameId===0 && sender.tab?.id!=null && !!hostOf(sender.url);
   let task;
   switch(message.type) {
@@ -126,9 +128,9 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     case "bc-sample-fx": if (popup) task=playFx("bounce"); break;
     case "bc-sound": if (page) task=updateSound(sender.tab.id,message.guard===true,hostOf(sender.url)); break;
     case "bc-bounce":
-      if (page || practice) task=Promise.all([countBounces(message.count),playFx("bounce").catch(()=>({played:false}))]).then(([total])=>({total}));
+      if (page) task=Promise.all([countBounces(message.count),playFx("bounce").catch(()=>({played:false}))]).then(([total])=>({total}));
       break;
-    case "bc-slam": if (page || practice) task=playFx("slam"); break;
+    case "bc-slam": if (page) task=playFx("slam"); break;
   }
   if (!task) return;
   task.then(result=>respond(result || {}),error=>respond({error:error.message || "Unavailable"}));

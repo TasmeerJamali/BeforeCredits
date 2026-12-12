@@ -28,10 +28,38 @@ async function main() {
       ...(process.env.BC_CHROMIUM && engine==="chromium" ? {executablePath:process.env.BC_CHROMIUM} : {})});
     const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:"block"});
     const stored=new Map(), fetched=[], attempted=[], failures=[];
-    await context.exposeBinding("bcFixtureGet",(_,key,fallback)=>stored.has(key)?stored.get(key):fallback);
-    await context.exposeBinding("bcFixtureSet",(_,key,value)=>{stored.set(key,value);});
-    await context.addInitScript({content:
-      "globalThis.GM={getValue:(key,fallback)=>bcFixtureGet(key,fallback),setValue:(key,value)=>bcFixtureSet(key,value)};\n"+code});
+    let failRead, failWrite, holdWrite, releaseWrite;
+    await context.exposeBinding("bcFixtureGet",(_,key,fallback)=>{
+      if (key===failRead) throw Error("Unavailable");
+      return stored.has(key)?stored.get(key):fallback;
+    });
+    await context.exposeBinding("bcFixtureSet",async (_,key,value)=>{
+      if (key===failWrite) throw Error("Unavailable");
+      if (key===holdWrite) {
+        holdWrite=null;
+        await new Promise(resolve=>{releaseWrite=resolve;});
+      }
+      stored.set(key,value);
+    });
+    // Playwright locators cannot pierce closed roots. Open just the controls
+    // in the gesture fixtures. The privacy fixture uses the original DOM API
+    // and a lexical manager stub, with no saved titles in exposed bindings.
+    await context.addInitScript({content:`(() => {
+      const privacy = location.pathname === "/private";
+      if (!privacy) {
+        const attach = Element.prototype.attachShadow;
+        Element.prototype.attachShadow = function(options) {
+          return attach.call(this, this.dataset.bcUi === "mobile-control" ? {...options, mode:"open"} : options);
+        };
+      }
+      const GM = privacy ? {
+        getValue: async (key,fallback) => key === "titles" ? ["Violet Atlas","Private Test Canary"] : fallback
+      } : {
+        getValue:(key,fallback)=>bcFixtureGet(key,fallback),
+        setValue:(key,value)=>bcFixtureSet(key,value)
+      };
+      ${code}
+    })();`});
     const movie=fs.readFileSync(path.join(repo,"browser/practice.webm")).toString("base64");
     // A silent PCM track exercises real unmuted audio playback without making a sound.
     const pcm=Buffer.alloc(44+8000); pcm.write("RIFF");pcm.writeUInt32LE(pcm.length-8,4);pcm.write("WAVEfmt ",8);
@@ -62,6 +90,16 @@ async function main() {
     const mode=value=>page.waitForFunction(x=>(document.documentElement.dataset.bcMode || "off")===x,value);
     async function openPanel() { if (!await panel.isVisible()) await tab.click(); await panel.waitFor(); }
     async function visit(url) { await page.goto(url,{waitUntil:"domcontentloaded"}); await tab.waitFor(); }
+
+    await page.goto(social+"/private",{waitUntil:"domcontentloaded"});
+    await host.waitFor(); await mode("guard"); await guarded("custom",true);
+    const privateTab=await host.boundingBox();
+    await page.touchscreen.tap(privateTab.x+privateTab.width/2,privateTab.y+privateTab.height/2);
+    await page.waitForFunction(()=>document.querySelector("[data-bc-ui=mobile-control]").offsetHeight>100);
+    assert.ok(await host.evaluate(el=>el.shadowRoot===null && !el.querySelector("textarea,input") &&
+      !document.documentElement.outerHTML.includes("Private Test Canary")),"saved titles stay out of the page DOM");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(()=>document.querySelector("[data-bc-ui=mobile-control]").offsetHeight<100);
 
     await visit(local+"/cold"); await mode("off");
     assert.equal(await page.locator("html").evaluate(el=>getComputedStyle(el).opacity),"1");
@@ -101,16 +139,33 @@ async function main() {
     await control("Avengers").click(); await guarded("movie",false);
     await control("General movie").click(); await guarded("gen",true);
     await control("General movie").click(); await guarded("gen",false);
-    await panel.getByLabel("Your titles").fill("Violet Atlas\nViolet Atlas");
+    const titles=panel.getByLabel("Your titles"), save=control("Save titles");
+    for(const invalid of ["a".repeat(121), "!!!", Array.from({length:41},(_,i)=>"Title "+i).join("\n")]) {
+      await titles.fill(invalid);
+      await save.click();
+      assert.equal(await titles.getAttribute("aria-invalid"),"true");
+      assert.equal(await titles.inputValue(),invalid);
+      assert.equal(stored.has("titles"),false);
+    }
+    await titles.fill("Violet Atlas\nViolet Atlas\nviolet atlas");
     await control("Save titles").click(); await guarded("custom",true);
+    await panel.getByText("Titles saved on this device.").waitFor();
     assert.deepEqual(stored.get("titles"),["Violet Atlas"]);
+    await panel.getByText("Test a caption").click();
+    const caption=panel.getByLabel("Check text against active packs");
+    await caption.fill("#VioletAtlasEnding");
+    await panel.getByText(/^Text match\./).waitFor();
+    await caption.fill("Trail ride");
+    await panel.getByText(/^No text match\./).waitFor();
+    assert.equal([...stored.values()].includes("Trail ride"),false);
     assert.equal(await control("Sound FX").getAttribute("aria-pressed"),"false");
     await control("Sound FX").click();
-    await page.waitForFunction(()=>document.querySelector("[data-bc-ui=mobile-control]").shadowRoot.querySelector(".options").lastElementChild.getAttribute("aria-pressed")==="true");
+    assert.equal(await control("Sound FX").getAttribute("aria-pressed"),"true");
     assert.deepEqual(await page.evaluate(()=>[document.getElementById("v").muted,document.getElementById("custom-v").muted]),[false,true]);
     await control("Sound FX").click();
     await control("Reveal page").evaluate(el=>el.click()); await mode("guard");
     await control("Keep shield on").click();
+    assert.equal(await host.locator("#bc-caption").inputValue(),"");
     await page.locator("#custom-v").scrollIntoViewIfNeeded();
     const card=page.locator("[data-bc-card=video]");
     await card.getByRole("button",{name:"Preview this video muted for 15 seconds"}).click();
@@ -119,6 +174,7 @@ async function main() {
     await card.getByRole("button",{name:"End muted preview and cover this video"}).click();
     await page.waitForFunction(()=>!document.querySelector("#custom-v").hasAttribute("data-bc-preview"));
     await openPanel(); await control("Reveal page").click(); await mode("revealed");
+    assert.match(await tab.textContent(),/^Re-arm shield · \d+s$/);
     await page.evaluate(()=>history.pushState({},"","/route")); await mode("guard");
     await openPanel(); await control("Reveal page").click(); await mode("revealed");
     await tab.click(); await mode("guard");
@@ -126,7 +182,7 @@ async function main() {
     await visit(ordinary+"/off"); await mode("off");
     await visit(social+"/default"); await mode("guard"); await guarded("custom",true);
     await openPanel(); await control("Protect all sites").click();
-    await page.waitForFunction(()=>document.querySelector("[data-bc-ui=mobile-control]").shadowRoot.querySelectorAll(".options button")[1].getAttribute("aria-pressed")==="true");
+    assert.equal(await control("Protect all sites").getAttribute("aria-pressed"),"true");
     await visit(ordinary+"/strict"); await mode("guard");
     assert.equal(await page.locator("#v").evaluate(el=>el.muted),false,"Protect all sites must preserve ordinary media");
     await openPanel(); await control("Cover all media").click();
@@ -143,10 +199,54 @@ async function main() {
     // Simulate pre-upgrade choice: an explicit saved generic preset stays on.
     stored.set("presets",{doomsday:false,general:true});
     await visit(local+"/migrated"); await mode("guard"); await guarded("gen",true); await guarded("movie",false);
+    await visit(ordinary+"/reset"); await mode("off"); await openPanel();
+    await control("Use site default").click(); await mode("guard");
+    await visit(ordinary+"/inherits"); await mode("guard"); await openPanel();
+    assert.equal(await control("Use site default").count(),0);
+    // A delayed storage write cannot discard the second gesture or finish last.
+    holdWrite="presets";
+    await control("General movie").tap(); await guarded("gen",false);
+    await control("Avengers").tap(); await guarded("movie",true);
+    releaseWrite();
+    await panel.getByText("Saving on this device…").waitFor({state:"hidden"});
+    assert.deepEqual(stored.get("presets"),{doomsday:true,general:false});
+    failWrite="titles";
+    await titles.fill("Silver Trail"); await save.click(); await guarded("custom",false);
+    await panel.getByText(/^Titles apply only/).waitFor();
+    await control("General movie").tap(); await guarded("gen",true);
+    assert.equal(await panel.getByText(/^Some changes apply only/).isVisible(),true);
+    assert.deepEqual(stored.get("titles"),["Violet Atlas"]);
+    failWrite=null;
+    await save.click(); await panel.getByText("Titles saved on this device.").waitFor();
+    assert.deepEqual(stored.get("titles"),["Silver Trail"]);
+    failRead="titles";
+    await visit(local+"/read-error"); await openPanel();
+    await panel.getByText(/^Some settings could not load/).waitFor();
+    await titles.fill("Violet Atlas"); await save.click(); await guarded("custom",true);
+    await panel.getByText(/^Titles apply only/).waitFor();
+    assert.deepEqual(stored.get("titles"),["Silver Trail"],"unread settings must not be overwritten");
+    failRead=null;
+
+    for (const viewport of [{width:320,height:480},{width:568,height:320}]) {
+      await page.setViewportSize(viewport);
+      await visit(local+"/small"); await openPanel();
+      assert.equal(await tab.getAttribute("aria-expanded"),"true");
+      assert.ok(await panel.evaluate(el => {
+        const rect=el.getBoundingClientRect();
+        return rect.top>=0 && rect.left>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight &&
+          el.scrollWidth===el.clientWidth && [...el.querySelectorAll("button,summary,textarea")].every(control=>
+            control.hidden || control.getBoundingClientRect().height>=44);
+      }),"panel fits and buttons have 44px targets at "+viewport.width);
+      await titles.focus(); await page.keyboard.press("Escape");
+      assert.equal(await tab.getAttribute("aria-expanded"),"false");
+      assert.equal(await tab.evaluate(el=>el.getRootNode().activeElement===el),true);
+      await openPanel(); await control("Keep shield on").tap();
+      assert.equal(await panel.isVisible(),false);
+    }
     assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
     assert.ok(fetched.includes(social)); assert.deepEqual(attempted,[]); assert.deepEqual(failures,[]);
     console.log(engine+" mobile passed: "+(playing?"ordinary video/audio kept playing":"ordinary video/audio untouched (Windows WebKit fixture decoder unavailable)")+
-      ", matching media, separate opt-in all-media scope and persistence, general preset migration, site controls, local FX, trusted previews, navigation and no external requests.");
+      ", matching media, opt-in all-media scope, migration, site reset, caption checks, title limits, storage failures, rapid taps, small screens, keyboard focus, local FX, trusted previews, navigation and no external requests.");
   } finally {
     if (browser) await browser.close();
     fs.rmSync(build,{recursive:true,force:true});
